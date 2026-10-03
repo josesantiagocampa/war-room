@@ -1,0 +1,130 @@
+# Decisions
+
+One entry per real design decision. Newest at the top. Copy the template for each new one.
+
+## Template
+
+### D#. Short title
+- **Date / week:** YYYY-MM-DD, Week N
+- **Question:** What had to be decided?
+- **Chose:** What we went with.
+- **Options considered:** Alternatives, and why each lost.
+- **Why:** The reasoning, in Jose's words.
+- **Revisit if:** What would make us change this.
+
+---
+
+## Decided
+
+### D12. LLM provider: Anthropic
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Which provider for the GM messages and grade explanations?
+- **Chose:** Anthropic, using one of its small, cheap models. The specific model is not chosen yet.
+- **Options considered:** OpenAI. Jose did not compare prices.
+- **Why:** Jose uses Anthropic more, and he expects the price difference to be pennies at this scale (not verified). All model calls go through `lib/llm/client.ts`, so switching providers later would touch one file.
+- **Revisit if:** The pricing check shows a real cost difference, or structured JSON output proves unreliable.
+
+### D11. Error tracking: Sentry
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Use Sentry alongside Vercel's logs?
+- **Chose:** Sentry, on its free tier.
+- **Options considered:** Vercel logs alone.
+- **Why:** Jose sees Sentry as complementing Vercel logs, and there's no real downside to having both.
+- **Revisit if:** Setup costs more time than it saves, or the free tier limits get in the way.
+
+### D10. End-to-end testing: Playwright
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Add browser-driven end-to-end tests?
+- **Chose:** Playwright, for 1 or 2 full-flow tests.
+- **Options considered:** Vitest tests only.
+- **Why:** Jose likes having complete runs checked every once in a while, and there's no real downside to having both.
+- **Revisit if:** The tests become flaky or slow CI.
+
+### D9. Hard cap on LLM spending
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** How much can the LLM feature cost per month?
+- **Chose:** A hard monthly cap between $1 and $5. The exact number is not set yet. How it is enforced is still to be decided (SPEC.md proposes a daily cap on AI calls that falls back to deterministic picks and template messages).
+- **Options considered:** No cap; not considered.
+- **Why:** Jose is worried about a huge bill on a personal project.
+- **Revisit if:** Real usage shows the cap is too low to be useful, or too high to feel safe.
+
+### D8. Unit testing: Vitest
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Which test runner for the draft engine and trade math?
+- **Chose:** Vitest.
+- **Options considered:** None weighed.
+- **Why:** Jose's read is that Vitest is the norm, and it works like pytest, which he knows. It also suits SPEC.md's plan to test pure functions.
+- **Revisit if:** Not set yet.
+
+### D7. Auth library: Auth.js
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Which library handles sign-in?
+- **Chose:** Auth.js, pending a check of its current status in its docs.
+- **Options considered:** Hosted services such as Clerk, and newer libraries. Neither was weighed in depth.
+- **Why:** It is free, which Jose says is the most important factor for a personal project. It also keeps users in our own database and avoids hand-rolling security.
+- **Revisit if:** The status check shows Auth.js is poorly maintained or has changed significantly.
+
+### D6. Validation: Zod
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** How to validate request bodies and LLM output at runtime?
+- **Chose:** Zod.
+- **Options considered:** Valibot and Yup were named. Not weighed in depth.
+- **Why:** It fits with the rest of the stack, which Jose counts as a valid reason, and it checks the shape of untrusted data (request bodies and LLM output) at runtime, which TypeScript types alone cannot do.
+- **Revisit if:** Not set yet.
+
+### D5. Framework: Next.js (App Router)
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Which framework for the React app?
+- **Chose:** Next.js.
+- **Options considered:** React with Vite plus a separate Node server (Jose had not heard of Vite before). It would mean two deployments and no server-rendered pages.
+- **Why:** Jose has read that Next.js is the standard, and agreed with two project-specific reasons: the share page needs server-rendered HTML for link previews, and frontend and REST route handlers live in one deploy on Vercel.
+- **Revisit if:** Server vs. client components slow Week 1 badly.
+
+### D4. UI components: shadcn/ui on top of Tailwind
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Use shadcn/ui components, or Tailwind only with hand-built components?
+- **Chose:** shadcn/ui (with Tailwind).
+- **Options considered:** Tailwind only. Jose was torn mainly because of how much CSS he would need to learn.
+- **Why:** Jose's read is that shadcn is a common standard with Tailwind (not independently verified). He accepts that it is relatively new and may change, because the project still uses Tailwind underneath, so shadcn can be dropped if it becomes a problem.
+- **Revisit if:** shadcn's components or CLI change in ways that cause real friction.
+
+### D3. Database access: Prisma
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** How should the app talk to Postgres?
+- **Chose:** Prisma.
+- **Options considered:** Raw SQL (Jose was tempted for practice) and Drizzle (discussed, not weighed in depth).
+- **Why:** Jose's read is that Prisma is the more standard choice (not independently verified). He accepts that it is relatively new and may change, because raw SQL stays available as a fallback for very specific queries.
+- **Revisit if:** Prisma blocks a query we need, or its migrations or generated client cause real friction.
+
+### D2. Database host: Neon
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Which hosted Postgres to use?
+- **Chose:** Neon.
+- **Options considered:** Supabase (Jose has used it before) and Railway. No specific reason for rejecting them was given beyond Neon's tie to Vercel.
+- **Why:** Neon is directly related to Vercel, and Jose is interested in using Vercel.
+- **Revisit if:** Not set yet. All three are Postgres, so switching would mean changing the connection string.
+
+### D1a. Core language, UI library and database: TypeScript, React, PostgreSQL
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Confirm the base stack from SPEC.md.
+- **Chose:** TypeScript, React and PostgreSQL.
+- **Options considered:** None weighed.
+- **Why:** Jose sees these as the standard choices, so they weren't a close call.
+- **Revisit if:** Not set yet.
+
+### D1. Include auth in scope
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** Build the optional auth and mock-history feature, or cut it as SPEC.md suggests cutting first?
+- **Chose:** Include auth.
+- **Options considered:** Cut auth (anonymous mocks plus share links only), which SPEC.md lists as the first cut.
+- **Why:** Jose wants to do the whole project, including the optional parts.
+- **Revisit if:** Not set yet. A cut trigger (for example, "Week 2 not done by Oct 18") still needs to be chosen.
+
+---
+
+## Open (not decided yet)
+
+- Which specific Anthropic model (check current pricing and structured-output support).
+- How the daily spending cap and per-IP limit are enforced.
+- Client-side data fetching and state (belongs to Week 1, task 12).
+- Check Auth.js's current status in its docs.

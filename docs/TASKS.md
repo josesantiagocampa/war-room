@@ -1,0 +1,34 @@
+# War Room: Tasks
+
+Rule: one task per session. Commit (message you write), then `/clear`, before the next task.
+Each task says who writes it. "Jose" means you hand-write it and Claude reviews. "Claude + TODO(human)" means Claude does the routine parts and leaves design decisions marked for you.
+Order is a proposal. Reorder it if your own reasoning says otherwise, and log why in `docs/DECISIONS.md`.
+
+## Before Week 1 (Weekend 0, not done yet)
+
+- [x] React tutorial (tic-tac-toe) in TypeScript
+- [x] Next.js Learn course, App Router chapters through data fetching
+- [ ] Neon database created, Prisma installed and connected
+- [ ] Vercel hello-world deploy
+- [ ] GitHub Actions running lint and build
+
+## Week 1: data and engine, no AI (Oct 5-11)
+
+Done when: you can run a full 3-round mock end to end in the browser, ugly but correct.
+
+- [ ] **1. Tooling baseline.** Add `typecheck` and `test` scripts, install Vitest and Zod, confirm TypeScript strict mode, get one trivial test passing. *(Claude + TODO(human))* Done when: `npm run typecheck`, `npm run lint` and `npm test` all run green.
+- [ ] **2. Prospect data.** Curate the top 200-250 prospects in a CSV. Hard cap: one day. *(Jose)* Done when: the CSV exists, with fields you chose and can justify.
+- [ ] **3. Team and draft-order data.** Teams, needs, personas, and the 3-round pick order as data files. Decide whether the "update from standings" script is Week 1 or later. *(Jose)* Done when: 32 teams and 96 slots exist as data.
+- [ ] **4. Prisma schema (Week 1 models only).** Write 3-5 bullets on what must be stored and why, then draft the schema yourself and Claude reviews. Trades, grades, AiCall and auth wait for Week 2. *(Jose)* Done when: you can explain every field and relation out loud.
+- [ ] **5. Migration and seed script.** First migration, then a script that loads your CSVs. *(Claude + TODO(human))* Done when: Prisma Studio shows your teams, prospects and slots.
+- [ ] **6. First vertical slice.** One server-rendered page that reads prospects from the database and lists them. First time Next.js, Prisma and Tailwind meet. *(Claude + TODO(human))* Done when: the page shows real rows, and you can explain server vs. client component here.
+- [ ] **7. Seeded RNG.** A small deterministic random generator and its tests. *(Jose, in `lib/draft/`)* Done when: same seed gives the same sequence, tested.
+- [ ] **8. CPU pick scoring.** The function that scores or chooses a prospect for a CPU team, plus tests. *(Jose, in `lib/draft/`)* Done when: tests cover no duplicate picks, needs dropping after a pick, and chalk vs. chaos.
+- [ ] **9. Draft advance logic.** The pure function that runs CPU picks until the user's turn or the end, plus tests. State shape is your decision. *(Jose, in `lib/draft/`)* Done when: same seed and same user actions give the same draft, tested.
+- [ ] **10. Create and read endpoints.** `POST /api/mocks` and `GET /api/mocks/:id`, with Zod-validated bodies and one consistent error shape. Read the Next.js docs in `node_modules/next/dist/docs/` first (see AGENTS.md). *(Claude + TODO(human))* Done when: you can create and fetch a mock with a REST client.
+- [ ] **11. Advance and pick endpoints.** `POST /api/mocks/:id/advance` and `POST /api/mocks/:id/pick`, saved in a transaction, with a stale-request guard that returns 409. Error handling is your decision. *(Claude + TODO(human))* Done when: a wrong-turn or double pick returns 409, tested.
+- [ ] **12. Ugly draft board.** A client component with pick order, available players and a pick button, wired to the endpoints. *(Claude + TODO(human))* Done when: you finish a full 3-round mock in the browser.
+
+## Later weeks (not planned in detail yet)
+
+Week 2: trades and AI. Week 3: UI polish, share page, Sentry, Playwright. Week 4: ship and get users. See `docs/SPEC.md`.

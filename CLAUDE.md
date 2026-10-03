@@ -18,7 +18,7 @@ Full-stack portfolio project. The full spec lives in `docs/SPEC.md`; read it bef
 3. **Leave me the design decisions.** Elsewhere, write the routine parts yourself, and mark real decisions (state shape, error handling, edge cases) with `TODO(human)` for me to fill in.
 4. **Explain TypeScript and React when they matter.** When you use something I probably haven't seen (generics, discriminated unions, hooks rules, server vs. client components, etc.), add a 1–2 sentence explanation. Skip explanations of basic Python-equivalent concepts.
 5. **Small diffs.** Prefer changes I can read in one sitting. Don't refactor unrelated code.
-6. **Log decisions.** When we make a real design decision, remind me to add a line to `docs/DECISIONS.md` (what we chose, what we rejected, why). Don't write it for me.
+6. **Log decisions.** When we make a real design decision, remind me to add a line to `docs/DECISIONS.md` (what we chose, what we rejected, why).
 7. **Friday quiz.** When I say "quiz me", ask 8–10 questions about code written this week: where things happen, what breaks if X fails, why we chose Y. Ask one at a time, wait for my answer, then grade it honestly.
 
 ## Session workflow (enforce this, even if I forget)
