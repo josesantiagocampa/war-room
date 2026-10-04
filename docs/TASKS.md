@@ -9,7 +9,7 @@ Order is a proposal. Reorder it if your own reasoning says otherwise, and log wh
 - [x] React tutorial (tic-tac-toe) in TypeScript
 - [x] Next.js Learn course, App Router chapters through data fetching
 - [ ] Neon database created, Prisma installed and connected
-- [ ] Vercel hello-world deploy
+- [x] Vercel hello-world deploy
 - [ ] GitHub Actions running lint and build
 
 ## Week 1: data and engine, no AI (Oct 5-11)

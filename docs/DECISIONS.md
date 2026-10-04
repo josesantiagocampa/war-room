@@ -16,6 +16,30 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D15. Package manager: npm
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** npm or pnpm?
+- **Chose:** npm, which the project already uses (`package-lock.json`).
+- **Options considered:** pnpm (faster installs, less disk, stricter about undeclared dependencies). Jose had read about it but didn't weigh it himself.
+- **Why:** Jose accepted Claude's recommendation: the two behave the same for a project this size, and switching would mean changing the lockfile, docs and CI. Jose gave no reason of his own.
+- **Revisit if:** Installs become slow, or we move to a monorepo.
+
+### D14. Deployment: Vercel's GitHub integration, no Docker
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** How does the app get deployed, and do we need Docker?
+- **Chose:** Connect Vercel to the GitHub repo. Vercel builds with `next build` and publishes `master` on each push. No Docker.
+- **Options considered:** Docker on a container host. Jose asked whether Docker was part of the plan; it is not, because Vercel builds Next.js itself.
+- **Why:** Jose's reasoning: Vercel should have the latest `master`, and a push is the trigger. He did not state a reason against Docker. Claude's explanation, which Jose accepted: Vercel avoids managing servers and images, at the cost of runtime control.
+- **Revisit if:** We need something Vercel's serverless functions can't do, such as a long-running process.
+
+### D13. Weekend 0 order: Vercel first, then Neon
+- **Date / week:** 2026-10-03, Weekend 0
+- **Question:** In what order do we do the setup items?
+- **Chose:** Vercel hello-world deploy first, then Neon and Prisma.
+- **Options considered:** Not weighed against other orders. GitHub Actions' place in the order was not discussed.
+- **Why:** Jose's reasoning: Vercel is where the app is exposed to the world, and Neon connects to Vercel, so it is the next logical step.
+- **Revisit if:** The Vercel deploy shows Neon needs to come first.
+
 ### D12. LLM provider: Anthropic
 - **Date / week:** 2026-10-03, Weekend 0
 - **Question:** Which provider for the GM messages and grade explanations?
