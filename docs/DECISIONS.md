@@ -16,6 +16,22 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D17. Local env file and the Prisma CLI's database URL
+- **Date / week:** 2026-10-06, Weekend 0
+- **Question:** Which env file holds local secrets, and which connection string does the Prisma CLI use?
+- **Chose:** Local variables live in `.env.local` (gitignored). `prisma.config.ts` loads that file with `dotenv` and sets the CLI's `datasource.url` to `DATABASE_URL_UNPOOLED` (the direct Neon connection). The running app will use the pooled `DATABASE_URL` through the driver adapter (client file, step B).
+- **Options considered:** A single `.env` file (Prisma's default). Pooled `DATABASE_URL` for the CLI, which Jose first picked; Prisma's docs say the CLI should use the direct connection.
+- **Why:** Jose: `.env.local` is the name the Vercel quickstart uses. For the CLI, the direct string is for configuring the database (creating and editing tables). He first thought of the pooled URL as the default for Prisma and needed the CLI vs. runtime split explained.
+- **Revisit if:** Migrations fail, or we stop using the Vercel integration's variables.
+
+### D16. Prisma version: 7 (stable), not 8 (release candidate)
+- **Date / week:** 2026-10-05, Weekend 0
+- **Question:** Which Prisma line to install? On 2026-10-05 npm's `prisma` "latest" was 8.0.0-rc.20 (new `contract.prisma` setup), while 7.10.0 was the stable line.
+- **Chose:** Prisma 7, installed with an explicit version.
+- **Options considered:** Prisma 8 release candidate. Jose did not compare other ORMs this time (Drizzle and raw SQL were covered in D3).
+- **Why:** Jose: "more stable for now."
+- **Revisit if:** Prisma 8 reaches a stable release and the migration looks cheap, or Prisma 7 blocks something we need.
+
 ### D15. Package manager: npm
 - **Date / week:** 2026-10-03, Weekend 0
 - **Question:** npm or pnpm?
