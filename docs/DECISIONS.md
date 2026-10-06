@@ -16,6 +16,14 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D18. Health route failure response: 503, generic body, server-side log
+- **Date / week:** 2026-10-07, Weekend 0
+- **Question:** What should `GET /api/health` return when the database can't be reached?
+- **Chose:** Status `503` with the body `{ ok: false }`, and `console.error("db currently unavailable", error)` on the server. No error details in the response.
+- **Options considered:** `500` (generic server error); a descriptive `message` in the body.
+- **Why:** Jose: 503 means temporarily unavailable, and an unreachable database is a dependency being down, not a bug in our code. Claude added that 500 isn't strictly "permanent"; the difference is what the server tells the caller (and monitors).
+- **Revisit if:** Sentry is added (errors should go there too), or a monitor needs a different status.
+
 ### D17. Local env file and the Prisma CLI's database URL
 - **Date / week:** 2026-10-06, Weekend 0
 - **Question:** Which env file holds local secrets, and which connection string does the Prisma CLI use?
