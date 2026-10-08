@@ -16,13 +16,21 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D20. Tooling baseline: Vitest in a separate `tests/` folder, `typecheck` and `test` scripts, CI order
+- **Date / week:** 2026-10-07, Week 1 (task 1)
+- **Question:** Where do tests live, what do the `typecheck` and `test` scripts run, and where do they go in CI?
+- **Chose:** `typecheck` is `tsc --noEmit` and `test` is `vitest run` (not bare `vitest`, which watches forever). Tests live in a top-level `tests/` folder, named `*.test.ts`. `vitest.config.ts` maps the `@` alias to the project root with Vitest's built-in `resolve.alias`. The one trivial test imports `add` through `@/lib/example` to prove the alias works. CI order is lint, typecheck, test, build. `@types/node` moved from ^20 to ^24.
+- **Options considered:** Colocated tests (`lib/draft/rng.test.ts` next to `rng.ts`), which Claude said is slightly more common in React projects. A `vite-tsconfig-paths` plugin for the alias (rejected: no new libraries without asking, and it is one line). A create/read/update/delete test as the first test (Jose's first idea; it is an integration test that needs the database, so it comes later with the endpoints). `--force` on the install (rejected in favor of fixing the version).
+- **Why:** Jose: typecheck before test. He chose the separate folder after asking what is more common; no reason beyond that was stated. The `@` alias is a shortcut for the project path, so imports stay short. The lint-first, build-last placement (fast checks before the slow build), the built-in alias and the `@types/node` bump were Claude's proposals, accepted without objection. The bump was needed because Vitest 5 would not install with ^20; local Node and CI are both Node 24.
+- **Revisit if:** The `tests/` folder drifts from the `lib/` structure, or we add component tests and want them colocated. Also if the alias changes: it now lives in both `tsconfig.json` and `vitest.config.ts` and must stay in sync.
+
 ### D19. CI: GitHub Actions runs lint and build on push and PR to master, no secrets
 - **Date / week:** 2026-10-07, Weekend 0
 - **Question:** When does CI run, what does it run, and does it need any secrets?
 - **Chose:** `.github/workflows/ci.yml` runs on every push to `master` and every pull request aimed at `master`. One job on `ubuntu-latest`: checkout, Node 24 with npm cache, `npm ci`, `npm run lint`, `npm run build`. No secrets and no `DATABASE_URL`. No `typecheck` or `test` step yet (they arrive in Week 1, task 1); `next build` already type-checks.
 - **Options considered:** Push only, or PR only (Jose chose both; the difference between them was explained: a push check runs after the code is on `master`, a PR check before the merge). Giving CI a database secret: Jose first predicted the build needed the URL, then a local run without `.env.local` showed that `prisma generate` and `next build` both pass without it.
 - **Why:** Jose: steps run in order and a failed step stops the rest, so a broken check blocks the build; pinned versions avoid "works on my machine" (the lockfile and `npm ci` do this); there are no tests yet, so none run. Node 24 and the npm cache were Claude's proposals, accepted; Jose gave no separate reason for them. Vercel's Node version has not been checked.
-- **Revisit if:** A page queries the database during `next build` (likely Task 6), which would need a database URL in CI or a dynamic page. Also when `typecheck` and `test` scripts exist (Week 1, task 1).
+- **Revisit if:** A page queries the database during `next build` (likely Task 6), which would need a database URL in CI or a dynamic page. Also when `typecheck` and `test` scripts exist (Week 1, task 1). Done: see D20, which adds both steps.
 
 ### D18. Health route failure response: 503, generic body, server-side log
 - **Date / week:** 2026-10-07, Weekend 0

@@ -30,5 +30,11 @@ jobs:
       # If a step exits with an error, the later steps are skipped and the run shows red.
       - run: npm run lint
 
-      # Also type-checks the project. No DATABASE_URL is needed (see the local experiment).
+      # Static type check only (tsc --noEmit); fast, so it runs before the slow build.
+      - run: npm run typecheck
+
+      # Vitest unit tests. They never touch the database or a real LLM API.
+      - run: npm test
+
+      # Slowest step, so it runs last. No DATABASE_URL is needed (see the local experiment).
       - run: npm run build
