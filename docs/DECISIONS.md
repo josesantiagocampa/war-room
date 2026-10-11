@@ -16,6 +16,31 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D23. Data freshness: draft order is live (weekly), prospect board is a snapshot
+- **Date / week:** 2026-10-10, Week 1 (task 2)
+- **Question:** Do the prospect board and the draft order get kept up to date, and how often?
+- **Chose:** The team draft order is live data and gets updated every week; Jose called that "a must". The prospect board (`data/prospects.csv`) is a snapshot: it can be updated every week, but that is not a given.
+- **Options considered:** Treating both as snapshots (Claude's suggestion, rejected for the draft order). Treating both as live (rejected for the board: not required). Jose will make the weekly draft-order edits by hand (edit the data file, re-run the seed), with Claude's help; the "update from standings" script that Task 3 asks about is therefore not needed for Week 1. He also floated a maintenance window while he edits the lists (no decision on that). The "as of" date label in the app was a Claude suggestion; Jose has not answered it.
+- **Why:** Jose: draft position can change drastically in a week, especially early in the season like right now. Rankings of individual players move less in a way that matters for the app. Claude's concern, not yet resolved: a mock started before an update must not change underneath the user, so Task 4 has to decide whether a mock copies the pick order when it is created or reads `DraftSlot` live. This also touches the "same seed gives the same draft" rule.
+- **Revisit if:** The weekly update turns out to be too much manual work (then the script moves earlier), or ranks start to look stale enough that users notice.
+
+### D22. Prospect ranking: Jose's own judgment, not scraped; column is `boardRank`
+- **Date / week:** 2026-10-07, Week 1 (task 2)
+- **Question:** Where do the prospect ranks come from, and what is the column called?
+- **Chose:** Jose ranks the prospects himself, reading mock drafts and using his own judgment. No scraping and no bulk copying of another site's board. The column `consensusRank` (from SPEC.md and D21) is renamed `boardRank`, because it is no longer a consensus.
+- **Options considered:** Scraping Tankathon's big board (data is in its HTML; its robots.txt blocks AI crawlers including ClaudeBot, no terms page found yet, so left unresolved, not approved). Using NFL Mock Draft Database's consensus board (rejected: its terms of service, section 9, ban scraping and bulk download, ban using the content to train, evaluate or augment any LLM without written permission, and point commercial reuse to a paid API). Emailing a site for written permission, and the paid API (budget is about $5 a month): both left open, not pursued. A smaller fixture first and growing it: discussed, count not decided.
+- **Why:** Jose: "i can just rank them" and "i'll read mocks and use judgment". He accepted `boardRank` ("that's fine"). The terms-of-service finding was Jose's (he pasted robots.txt and the terms); the reading of section 9 and the options were Claude's. Not stated: how many prospects to start with, or whether physical fields (height, weight, age) are still worth filling in by hand.
+- **Revisit if:** A site gives written permission to use its board, or the ranking quality makes the CPU drafts look wrong. Also if a source's terms are found to allow this use.
+
+### D21. Prospect CSV: fields, units and position codes
+- **Date / week:** 2026-10-07, Week 1 (task 2)
+- **Question:** Which columns go in the prospect CSV, in what format, and which position codes are allowed?
+- **Chose:** Required: `id`, `name`, `position`, `school`, `boardRank` (renamed from `consensusRank` in D22). Optional and display-only: `height` (whole inches), `weight` (whole pounds); an empty cell means unknown and becomes NULL at seed time. `tier` is dropped. Allowed positions, uppercase: QB, RB, WR, TE, OT, IOL, DL, EDGE, LB, CB, S. DE is merged into EDGE, OG and C into IOL, and K and P are excluded. Proposed by Claude and accepted without objection: file at `data/prospects.csv`, unique ranks 1 to N, a hand-written short text slug for `id`, dates as `YYYY-MM-DD`. The position list will live in one constant (`lib/positions.ts`) when the schema and seed script need it (Tasks 4 and 5).
+- **Amended 2026-10-07:** no age column at all (`dateOfBirth` and then `draftAge` were both dropped). Jose: not all of it is public and he doesn't want empty cells. Header in `prospects.csv` is `id,name,position,school,boardRank,heightIn,weightLb`. School names will be written in full for consistency; `boardRank` will be filled from the final row order once the list is complete.
+- **Options considered:** Numeric ids instead of slugs (compared on 2026-10-07; Jose chose slugs with no reason of his own: "i guess we can do names, whatever"). Keeping `tier`. Using the physical fields as scoring inputs. Storing age instead of date of birth. Storing height as `6'2"` text. Merging all linemen into one `OL`. Calling the interior group `OL` (it would read as "all linemen" next to `OT`).
+- **Why:** Jose: a tier would be a second ranking and he doubts it adds more than rank itself. The physical fields are for show, because they are hard to turn into one equation across so many ages, heights and weights. NULL for missing values and date of birth for age, no reasons stated. Inches converted to feet and inches for display, so no parsing is needed in the seed script. Positions must be consistent and use the standard abbreviations; he merged OG and C because separating them was "too many technicalities" and OT stays separate because it is its own category (the spec gives it a premium). K and P are out because the mock has only 3 rounds. IOL because plain `OL` is ambiguous (stated as "make it IOL", no further reason).
+- **Revisit if:** A feature needs the physical fields in scoring, rank ties appear, a team's need for a center vs. a guard has to be told apart, or a rank edit after a mock starts breaks determinism (open for Tasks 4 and 5).
+
 ### D20. Tooling baseline: Vitest in a separate `tests/` folder, `typecheck` and `test` scripts, CI order
 - **Date / week:** 2026-10-07, Week 1 (task 1)
 - **Question:** Where do tests live, what do the `typecheck` and `test` scripts run, and where do they go in CI?

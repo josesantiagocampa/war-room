@@ -17,7 +17,7 @@ Order is a proposal. Reorder it if your own reasoning says otherwise, and log wh
 Done when: you can run a full 3-round mock end to end in the browser, ugly but correct.
 
 - [x] **1. Tooling baseline.** Add `typecheck` and `test` scripts, install Vitest and Zod, confirm TypeScript strict mode, get one trivial test passing. *(Claude + TODO(human))* Done when: `npm run typecheck`, `npm run lint` and `npm test` all run green.
-- [ ] **2. Prospect data.** Curate the top 200-250 prospects in a CSV. Hard cap: one day. *(Jose)* Done when: the CSV exists, with fields you chose and can justify.
+- [x] **2. Prospect data.** Curate the top 200-250 prospects in a CSV (finished at 150, see D21 and D22). Hard cap: one day. *(Jose)* Done when: the CSV exists, with fields you chose and can justify.
 - [ ] **3. Team and draft-order data.** Teams, needs, personas, and the 3-round pick order as data files. Decide whether the "update from standings" script is Week 1 or later. *(Jose)* Done when: 32 teams and 96 slots exist as data.
 - [ ] **4. Prisma schema (Week 1 models only).** Write 3-5 bullets on what must be stored and why, then draft the schema yourself and Claude reviews. Trades, grades, AiCall and auth wait for Week 2. *(Jose)* Done when: you can explain every field and relation out loud.
 - [ ] **5. Migration and seed script.** First migration, then a script that loads your CSVs. *(Claude + TODO(human))* Done when: Prisma Studio shows your teams, prospects and slots.
