@@ -16,6 +16,22 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D25. Needs and personas: ordered needs, one persona per team
+- **Date / week:** 2026-10-10, Week 1 (task 3)
+- **Question:** How is a team's draft need represented, and how are GM personas assigned?
+- **Chose:** Each team lists 3 positional needs in priority order (`need1` to `need3`). The file stores order only. Code converts order to weights, on a log scale so a lower-listed need isn't near zero. Each team has exactly one persona, assigned from Jose's NFL knowledge, out of three: best-available, needs-driven, trade-happy. The spec's other two (conservative, aggressive) are dropped. Counts: best-available 10, needs-driven 11, trade-happy 11.
+- **Options considered:** Weights stored in the file (not needed, since order is enough for now). The same persona for all 32 teams (rejected, because every team would draft and trade identically). Two persona fields (Jose's Eagles and Saints examples each had two traits; he chose one field). Conservative (rejected: Jose finds it very similar to needs-driven; its teams were reassigned). Aggressive (rejected: Jose was unsure it differs enough from the others; its six teams were reassigned: BUF, IND, KC and LAR to trade-happy, DET to needs-driven, NO to best-available).
+- **Why:** Jose: team need is specific to one team while position importance (M) is the same for everyone. He wants the difference between needs to be gentle, not brutal. He didn't want to model contracts or team capital at this stage. On dropping personas, Jose described how often each one trades and how it picks, and "idk if these are different enough to warrant their own persona". Starting labels came from an AI-generated table that Jose checked and edited from his own knowledge; he asked that its descriptions be ignored.
+- **Revisit if:** One label per team makes the personas feel too samey, or order alone can't tell a desperate need from a mild one.
+
+### D24. Team and draft-order data: shape and what is left out
+- **Date / week:** 2026-10-10, Week 1 (task 3)
+- **Question:** What do the team and draft-order data files contain?
+- **Chose:** `data/teams.csv` (`id,persona,need1,need2,need3`, 32 rows) and `data/draft-order.csv` (`overall,team,asOf`, 101 rows). Teams are identified by official NFL abbreviations, with no city or nickname column. There is no trade file and no original-owner column. The seed script computes `round` from constant round sizes (32, 32, 37). The order is hand-edited each week and stamped with an as-of date.
+- **Options considered:** A trade file (rejected: picks already traded in real life are in the past, so only the current picker matters, and in-app trades are database rows). The spec's `originalTeamId` (dropped). Team nicknames (rejected: CLAUDE.md allows city names and abbreviations only). A week number instead of a date (rejected). 96 slots (rejected: the draft has 101 picks, including picks 97 to 101).
+- **Why:** Jose: draft order is factual data, there are only about 16 weekly edits, so hand-editing is enough; the working copy of a mock's order is a Task 4 decision.
+- **Revisit if:** Hand-editing becomes error-prone (then add an update script), or the UI needs to show where a traded pick came from.
+
 ### D23. Data freshness: draft order is live (weekly), prospect board is a snapshot
 - **Date / week:** 2026-10-10, Week 1 (task 2)
 - **Question:** Do the prospect board and the draft order get kept up to date, and how often?
