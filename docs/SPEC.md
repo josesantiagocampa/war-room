@@ -1,6 +1,6 @@
 # War Room: AI NFL Mock Draft Simulator — Build Spec
 
-Oct 1, 2026 · @Jose
+Oct 1, 2026 · updated Oct 11, 2026 to match decisions D1–D25 · @Jose
 
 ## Overview
 
@@ -19,10 +19,10 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 **Non-goals**
 
 - Real-time multiplayer drafts, all 7 rounds, player stat pages, a mobile app.
-- Perfect prospect data. A credible top 200 is enough.
+- Perfect prospect data. A credible top 150 is enough.
 - Official NFL logos or branding. Use team city names and abbreviations only.
 
-**Time budget.** 4 weeks at about 15 hours a week (60 hours total). If you can only give 8–10 hours, cut auth and the trade-request feature from the MVP and keep the rest. Decide which on day 1.
+**Time budget.** 4 weeks at about 15 hours a week (60 hours total). If you can only give 8–10 hours, cut auth and the trade-request feature from the MVP and keep the rest. Decided Oct 3 (D1): auth stays in scope. It is still first on the cut list below if the schedule slips.
 
 **Skills removed from the resume.** Dropping the POS project removes Java from your projects. Java stays in the skills line, which is fine because you don't plan to target Java-heavy roles.
 
@@ -39,8 +39,8 @@ Every choice below is either common in junior full-stack postings and missing fr
 | Validation | Zod | Validates request bodies and the LLM's JSON with one schema. |
 | Database | PostgreSQL on Neon | Managed, free tier, branching for preview deploys. |
 | ORM and migrations | Prisma | More common in postings than Drizzle. Schema file plus migrations covers the spec's schema-management goal. |
-| Auth (optional) | Auth.js with GitHub or Google sign-in | Only needed for saved draft history. Never hand-roll auth. |
-| AI | Claude or OpenAI API with structured JSON output | Output is checked by Zod before the app trusts it. |
+| Auth | Auth.js with GitHub or Google sign-in | Only needed for saved draft history. Never hand-roll auth. |
+| AI | Anthropic API (a small, cheap model) with structured JSON output | Output is checked by Zod before the app trusts it. |
 | Unit tests | Vitest | Tests the draft engine and trade math, where bugs actually hide. |
 | End-to-end test | Playwright (1–2 flows) | Recognizable keyword; one happy-path test is enough. |
 | CI/CD | GitHub Actions + Vercel | Lint, typecheck, test and build on every push; Vercel deploys main and previews PRs. |
@@ -58,7 +58,7 @@ One main flow carries the whole product: set up a mock, draft against AI GMs, ge
 4. **You propose trades.** Pick a team and offer picks. The value check decides fair or unfair; the AI GM accepts, declines, or counters, explaining why in character.
 5. **Pick.** On your clock, select a prospect. The board updates and the draft moves on.
 6. **Results.** After the last pick, every team gets a letter grade and a 2–3 sentence explanation. Your team gets a longer breakdown.
-7. **Share.** Results live at a public URL like `/mock/abc123` with a preview image, ready for Reddit, X or a group chat.
+7. **Share.** Results live at a public URL like `/mock/<id>` (a uuid) with a preview image, ready for Reddit, X or a group chat.
 8. **History (signed in only).** See your past mocks and rerun one with the same settings.
 
 ## Architecture overview
@@ -71,15 +71,15 @@ The browser only talks to the route handlers. The draft engine and trade math ar
 
 ## Data model
 
-The server owns draft state, and every pick and trade is a row. That makes mocks resumable after a refresh, replayable, and shareable, and it gives Postgres a real job. Static data (prospects, teams, pick order) is seeded from CSV; everything else is written during a mock.
+The server owns draft state, and every pick and trade is a row. That makes mocks resumable after a refresh, replayable, and shareable, and it gives Postgres a real job. Static data (prospects, teams, pick order) is seeded from hand-written CSV files in `data/`; everything else is written during a mock.
 
 | Model | Key fields | Notes |
 | --- | --- | --- |
-| Prospect | id, name, position, school, consensusRank, tier | Seeded from your curated CSV of the top 200–250. |
-| Team | id, abbr, city, needs (position → weight), gmPersona | `gmPersona` is an enum: aggressive, conservative, best-available, needs-driven, trade-happy. |
-| DraftSlot | season, overall, round, originalTeamId | Projected order, seeded and refreshed weekly by a script. |
-| Mock | id (short slug), userId?, settings (JSON), rngSeed, status, createdAt, completedAt | `rngSeed` makes every mock reproducible, which also makes tests deterministic. |
-| MockPick | mockId, overall, ownerTeamId, prospectId?, madeBy (user or cpu) | Current owner changes when a pick is traded. |
+| Prospect | id (name slug), name, position, school, boardRank, heightIn?, weightLb? | Seeded from `data/prospects.csv`: 150 prospects ranked by Jose's own judgment (D21, D22). Positions are QB, RB, WR, TE, OT, IOL, DL, EDGE, LB, CB, S. Height and weight are display-only and may be empty. No tier. |
+| Team | id (official abbreviation, e.g. KC), persona, needs | Seeded from `data/teams.csv`. `persona` is an enum with three values: best-available, needs-driven, trade-happy. Needs are the team's top 3 positions in priority order; code converts that order to weights on a log scale (D24, D25). No city or nickname column: the UI shows abbreviations only. |
+| DraftSlot | overall, round, teamId, asOf | Seeded from `data/draft-order.csv`: 101 picks (rounds of 32, 32 and 37; the seed script computes `round`). `teamId` is the team that holds the pick today; there is no original-owner column. Hand-edited weekly and stamped with an as-of date (D23, D24). Whether a Mock copies this order when it is created or reads it live is a Task 4 decision. |
+| Mock | id (uuid), createdAt, rounds, temp, seed, currentPick, orderAsOf | `seed` makes every mock reproducible, which also makes tests deterministic. `temp` is the chalk-to-chaos dial, an Int from 1 (chalk) to 100 (chaos), range-checked with Zod at creation. `currentPick` is a stored number that the stale-request guard compares (D26). `orderAsOf` records which version of the pick order the mock was copied from. Not in the schema yet: the user's teams (open question), `userId` (waits for auth) and `status`/`completedAt` (a mock is finished when none of its picks is empty). |
+| MockPick | mockId, overall, round, teamId, prospectId? | One row per pick per mock, copied by value from DraftSlot when the mock is created; the key is mockId + overall. `teamId` is the current owner and changes when a pick is traded. `prospectId` is empty until the pick is made. `madeBy` (user or cpu) is not in the schema yet. Prospects and teams are referenced by foreign key; deletes are Restrict, since prospects and mocks are never deleted. |
 | Trade | mockId, fromTeamId, toTeamId, picksSent, picksReceived, valueSent, valueReceived, status, gmMessage | Status: proposed, accepted, declined, countered. |
 | Grade | mockId, teamId, letter, score, explanation | Written once when the mock completes. |
 | AiCall | mockId, kind, model, latencyMs, inputTokens, outputTokens, ok | Your observability table and cost guard. |
@@ -104,7 +104,7 @@ For each available prospect p, a CPU team t computes a score:
 - **M(pos)** is a positional premium: QB, OT and EDGE above 1; RB and off-ball LB below 1.
 - **N(t, pos)** is the team's need weight for that position, reduced after they draft one.
 - **w\_bpa and w\_need** come from the GM persona. A best-available GM leans on V; a needs-driven GM leans on N.
-- **ε** is seeded noise. The randomness setting scales it: "chalk" is near zero, "chaos" is large.
+- **ε** is seeded noise. The randomness setting (`temp`, 1 to 100) scales it: "chalk" is near zero, "chaos" is large.
 
 The team then picks from its top 5 by sampling with a softmax over scores, using the seeded RNG. This produces realistic reaches without picks that look absurd.
 
@@ -114,7 +114,7 @@ The team then picks from its top 5 by sampling with a softmax over scores, using
 
 Code decides what is allowed; the LLM decides what a GM would want among allowed options, and says it in character. That split is the core of the project and the best interview story in it.
 
-**1. The value model (deterministic).** A trade value chart assigns points to every pick (use a published Rich Hill-style chart, entered once as a constant for picks 1–96). A trade is judged by comparing total points sent vs. received. Each persona has a tolerance: a trade-happy GM accepts at 95% of fair value, while a conservative one wants a 10% premium.
+**1. The value model (deterministic).** A trade value chart assigns points to every pick (use a published Rich Hill-style chart, entered once as a constant for picks 1–101; the chart is extended past 96 by hand). A trade is judged by comparing total points sent vs. received. Each persona has a tolerance: a trade-happy GM accepts at 95% of fair value, while best-available and needs-driven GMs use a default tolerance (set in Week 2 with the trade math). The earlier "conservative" and "aggressive" personas were dropped (D25).
 
 **2. When CPU teams offer trades.** Before each user pick, code checks whether any CPU team's top target is likely to be gone before its own pick (its target ranks above where the board will probably be by then). If so, code generates up to 3 valid trade-up offers that pass the value check.
 
@@ -188,7 +188,7 @@ Vercel hosts the app, Neon hosts Postgres, and GitHub Actions gates every merge.
 - **CI pipeline:** install, lint, typecheck, unit tests, build. Playwright runs against the preview deploy.
 - **Logging and errors:** Sentry captures exceptions with the mock id attached. Server logs are structured JSON with route, mock id and latency. The AiCall table tracks every model call's latency, tokens and success.
 - **Cost guard:** a hard daily cap on AI calls (an env var). Past the cap, the app uses deterministic fallbacks instead of failing.
-- **Data refresh:** a script updates the projected draft order from standings once a week until the season ends.
+- **Data refresh:** the draft order is edited by hand once a week until the season ends, then the seed is re-run (D23). The prospect board is a snapshot that can be refreshed the same way.
 
 ## 4-week build plan
 
@@ -205,8 +205,8 @@ Done when: a blank app is live on Vercel and CI is green.
 
 **Week 1 (Oct 5–11): data and engine, no AI**
 
-- [ ] Curate the prospect CSV (top 200–250) and team needs; cap this at one day
-- [ ] Projected draft order script from current standings
+- [ ] Curate the prospect CSV (150 prospects) and team needs; cap this at one day
+- [ ] Draft order as a hand-edited CSV (101 picks) with an as-of date; updated weekly, no update script in Week 1
 - [ ] Prisma schema, migrations, seed scripts
 - [ ] Pure draft engine with seeded RNG, plus its Vitest tests
 - [ ] Create, get, advance and pick endpoints
@@ -310,7 +310,7 @@ Before this goes on your resume, you should be able to answer each of these out 
 
 | Risk | Why it bites | Mitigation |
 | --- | --- | --- |
-| Data curation eats the week | Hand-ranking 250 prospects and 32 teams' needs is tedious | Hard one-day cap. A rough top 200 is fine; credibility matters more than precision. |
+| Data curation eats the week | Hand-ranking 150 prospects and 32 teams' needs is tedious | Hard one-day cap. A rough top 150 is fine; credibility matters more than precision. |
 | Learning React and TypeScript slows week 1 | Everything is new at once | Weekend 0 tutorials; keep the week 1 UI ugly on purpose. |
 | AI-generated code you can't explain | Fast now, fatal in interviews | Read every generated file before committing; rewrite anything you can't explain; do the interview checklist in week 4. |
 | Feature creep | The idea is fun, and fun projects grow | Scope cuts list; hard stop on November 1. |

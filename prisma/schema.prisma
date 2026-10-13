@@ -11,3 +11,75 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Position {
+  QB
+  RB
+  WR
+  TE
+  OT
+  IOL
+  DL
+  EDGE
+  LB
+  CB
+  S
+}
+
+enum Persona {
+  BEST_AVAILABLE
+  NEEDS_DRIVEN
+  TRADE_HAPPY
+}
+
+model Prospect {
+  id        String     @id
+  name      String
+  position  Position
+  school    String
+  boardRank Int
+  heightIn  Int
+  weightLb  Int
+  active    Boolean
+  mockPicks MockPick[]
+}
+
+model Team {
+  id         String      @id
+  persona    Persona
+  needs      Position[]
+  draftSlots DraftSlot[]
+  mockPicks  MockPick[]
+}
+
+model DraftSlot {
+  overall Int      @id
+  round   Int
+  teamId  String
+  team    Team     @relation(fields: [teamId], references: [id])
+  asOf    DateTime
+}
+
+model Mock {
+  id          String     @id @default(uuid())
+  createdAt   DateTime   @default(now())
+  rounds      Int
+  temp        Int
+  seed        Int
+  currentPick Int        @default(1)
+  orderAsOf   DateTime
+  mockPicks   MockPick[]
+}
+
+model MockPick {
+  overall    Int
+  mockId     String
+  mock       Mock      @relation(fields: [mockId], references: [id])
+  round      Int
+  teamId     String
+  team       Team      @relation(fields: [teamId], references: [id])
+  prospectId String?
+  prospect   Prospect? @relation(fields: [prospectId], references: [id], onDelete: Restrict)
+
+  @@id([mockId, overall])
+}
