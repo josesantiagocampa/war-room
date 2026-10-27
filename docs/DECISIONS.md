@@ -16,6 +16,14 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D32. MVP scope: draft only (Tasks 5 to 12), everything else after launch
+- **Date / week:** 2026-10-12, Week 1 (planning, after task 3)
+- **Question:** What is the smallest version worth putting on a resume, given the Nov 1 target?
+- **Chose:** The MVP is Tasks 5 to 12: a complete 3-round mock draft against seeded CPU teams, deployed on Vercel. Trades, LLM messages and personas talking, grades, auth, the share page, Sentry and Playwright come after launch. Proposed by Claude and accepted without objection: aim to finish Tasks 5 to 12 by about Oct 25 (a trigger date: if Task 9 is not done by then, trim the UI before the engine), a short README with the live link and one screenshot after Task 12, and applying with the link as soon as Task 12 works.
+- **Options considered:** B, draft plus code-only trades (shows the "code decides" design, but adds a second hand-written module, `lib/trades/`, and is riskier in 19 days). C, draft plus grades (a more finished result, little extra engineering). Both can still be added after launch, so neither was lost permanently.
+- **Why:** Jose: the goal is a React/TypeScript project with the modern stack on his resume and a deployed project people can click; "the goal is to have the MVP, add a resume entry with the link, maybe post about it on LinkedIn, and then continue." He has no job and applies now, and the project is not a hard stop after launch; his stated cost is updating the resume as features arrive. Claude's point (not a stated reason of his): write the resume bullet about the architecture, not a feature list, so it stays true as features are added.
+- **Revisit if:** Tasks 7 to 9 take much longer than a week, or the draft-only link turns out to look too plain to get responses.
+
 ### D31. Mock fields: uuid id, `temp` from 1 to 100, a seed per mock
 - **Date / week:** 2026-10-12, Week 1 (task 4)
 - **Question:** Which fields does a Mock hold, and what types?
