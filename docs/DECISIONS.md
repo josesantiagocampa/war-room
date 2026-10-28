@@ -16,6 +16,16 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D35. Each pick gets its own random generator, built from the mock's seed and the pick number
+- **Date / week:** 2026-10-27, Week 1 (task 7)
+- **Question:** How do CPU picks get random numbers that are the same every time for the same mock, even though the draft is advanced across separate requests?
+- **Chose:** Store only the seed (already on `Mock`, D31). For each pick, build a fresh generator from (seed, pick number), draw as many numbers as that pick needs, and throw it away. The generator only returns numbers in [0, 1); choosing the prospect is the scoring function's job (task 8). No random numbers are stored anywhere. Jose writes it in `lib/draft/`.
+- **Claude's proposals, accepted without objection:** mix seed and pick into one number with a small integer hash rather than `seed + pick`; the shape is `createRng(seed, pick)` returning a function that gives the next number on each call (a closure); use a well-known small algorithm such as mulberry32 rather than an invented one; tests for same inputs giving the same sequence, a different pick or seed giving a different one, and every value in [0, 1). The exact names and algorithm are not final until Jose writes it.
+- **Who wrote it:** Jose drafted `mix` and a version that called `mix` on every draw, then asked Claude to write it ("i wanna know how you do it"; this overrides the usual hand-written rule for `lib/draft/` for this file only). Claude chose option B: `mix` runs once to build the starting state (MurmurHash3's finalizer), then mulberry32 runs unchanged, so the proven scrambler stays intact. Reason: a homemade scrambler cannot be judged by reading it. Jose did not choose between his version and this one.
+- **Options considered:** Seed alone, with request 2 starting a fresh generator (every request would replay the same numbers from the start). Storing a draw counter or the generator's internal number on the `Mock` (a second copy of the truth to keep in sync, like a stored `currentPick`). Pre-generating a queue of numbers (needs a count up front and something to store it in). Keeping state in a cache (Jose's first idea; serverless instances do not share memory, so state lives in the database, see the Revisit notes).
+- **Why:** Jose: the seed plus the current pick is enough, and the seed is kept as mock metadata. Claude's point: with a generator per pick, a retried request, a 409 re-send or a pick the user made themselves cannot shift the numbers for later picks. Jose's other reasons: not stated.
+- **Revisit if:** One pick needs far more numbers than the generator can supply without repeating, or neighboring picks look correlated in the tests.
+
 ### D34. Pages that read the database render on every request
 - **Date / week:** 2026-10-27, Week 1 (task 6)
 - **Question:** Should the prospects page be built once at deploy, or rendered when someone visits?
