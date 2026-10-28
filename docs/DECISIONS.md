@@ -16,6 +16,15 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D34. Pages that read the database render on every request
+- **Date / week:** 2026-10-27, Week 1 (task 6)
+- **Question:** Should the prospects page be built once at deploy, or rendered when someone visits?
+- **Chose:** Render on every request: `export const dynamic = "force-dynamic"` in `app/prospects/page.tsx`. The query lives in its own function, `getProspects()` in `lib/prospects.ts`, which hides inactive players (D28) and orders by `boardRank`. The page is a server component; nothing on it needs a client component.
+- **Errors:** One app-wide `app/error.tsx` (a client component, because error boundaries must be) shows the failure screen with a "Try again" button (`retry()`) for any page that throws; the visitor never sees the raw error. An empty prospects table is also thrown as an error rather than shown as a message, because a visitor cannot fix it and it should be logged for Jose. The screen says the problem is on our side and may be temporary, and shows `error.digest` as a "Reference" line (Jose added it) so a visitor's report can be matched to the server log. Tested 2026-10-27 with a broken `DATABASE_URL`: the visitor saw only the generic message and the digest, and the dev terminal showed the full Prisma error (P1010, access denied) with the same digest.
+- **Options considered:** Catching the error inside the page and rendering a message there. A friendlier "No prospects loaded yet" message for the empty case (more precise, but nothing is logged). Build once at deploy (Jose's "otherwise" branch: close the app for updates and rebuild). Next.js does this by default when a page uses no request data, so the query would run during `next build`.
+- **Why:** Jose: "if these are live, then we render on each request to get the latest players and draft order." D29 dropped the idea of closing the app, and the seed changes the database without a deploy, so a page built at deploy would show old data until the next one. Tested on 2026-10-27: with the line removed and no `DATABASE_URL`, `next build` failed on `/prospects` with ECONNREFUSED (Jose had guessed it would pass with an empty list); with the line, the build passes and the route shows as dynamic.
+- **Revisit if:** The page gets slow or the database bill grows (caching with `use cache` or `unstable_cache` is the next step), or Cache Components gets enabled in `next.config.ts` (the rules change).
+
 ### D33. The CSVs are the source of truth; the seed upserts, never deletes, and checks the whole dataset first
 - **Date / week:** 2026-10-27, Week 1 (task 5)
 - **Question:** When the CSVs change, how do the changes reach the database, and what happens to rows already there?
