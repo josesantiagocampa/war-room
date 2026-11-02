@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Mock" ADD COLUMN     "userTeams" TEXT[],
+ALTER COLUMN "temp" SET DATA TYPE DOUBLE PRECISION;

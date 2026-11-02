@@ -64,7 +64,8 @@ model Mock {
   id          String     @id @default(uuid())
   createdAt   DateTime   @default(now())
   rounds      Int
-  temp        Int
+  temp        Float
+  userTeams   String[]
   seed        Int
   currentPick Int        @default(1)
   orderAsOf   DateTime
