@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Position } from "@/generated/prisma/enums";
 import { advance, type Pick } from "@/lib/draft/advance";
-import type { Candidate, PickTeam } from "@/lib/draft/pick";
+import { DEFAULT_PICK_SETTINGS, type Candidate, type PickTeam } from "@/lib/draft/pick";
 
 function prospect(boardRank: number, position: Position = "WR"): Candidate {
   return { id: `p${boardRank}`, boardRank, position };
@@ -80,5 +80,39 @@ describe("advance", () => {
     const resumed = advance(full.slice(0, 3), noisy, teams, owner, [], 5);
 
     expect(resumed).toEqual(full);
+  });
+
+  test("a team's need for a position drops once it has drafted that position", () => {
+    // XXX needs a CB and owns picks 1 and 2. Noise is off (temperature 0) so the scores decide.
+    // Pick 1: the rank 1 CB (1.5 with the need boost) beats everything, so XXX takes a CB.
+    // Pick 2 with the need gone: WR rank 3 scores 1/3, CB rank 4 scores 1/4, so the WR wins.
+    // If the need wrongly stayed, CB rank 4 would score 1.5/4 = 0.375 and beat the WR.
+    const board = [prospect(1, "CB"), prospect(3, "WR"), prospect(4, "CB")];
+    const needy: Record<string, PickTeam> = {
+      XXX: { persona: "NEEDS_DRIVEN", needs: ["CB"] },
+    };
+    const noNoise = { ...DEFAULT_PICK_SETTINGS, temperature: 0 };
+
+    const result = advance([], board, needy, ["XXX", "XXX"], [], 1, noNoise);
+
+    expect(result.map((pick) => pick.prospectId)).toEqual(["p1", "p3"]);
+  });
+
+  test("throws when the draft has more picks than slots", () => {
+    // Seven saved picks for a six-slot draft. The teams are right, so only the length is wrong.
+    const tooLong: Pick[] = [...owner, "AAA"].map((team, i) => ({
+      overall: i + 1,
+      prospectId: `p${i + 1}`,
+      team,
+    }));
+
+    expect(() => advance(tooLong, prospects, teams, owner, [], 1)).toThrow(/7 picks for 6 slots/);
+  });
+
+  test("throws when a saved pick is by a team that does not own that slot", () => {
+    // Pick 1 belongs to AAA, but the saved row says BBB made it.
+    const wrongTeam: Pick[] = [{ overall: 1, prospectId: "p1", team: "BBB" }];
+
+    expect(() => advance(wrongTeam, prospects, teams, owner, [], 1)).toThrow(/AAA owns it/);
   });
 });
