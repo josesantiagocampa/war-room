@@ -54,7 +54,6 @@ export async function createMock(input: CreateMockInput): Promise<CreateMockResu
         userTeams: input.userTeams,
         seed,
         orderAsOf: slots[0].asOf,
-        currentPick: draft.length + 1,
       },
     });
     await tx.mockPick.createMany({
@@ -70,4 +69,25 @@ export async function createMock(input: CreateMockInput): Promise<CreateMockResu
   });
 
   return { ok: true, id: mock.id };
+}
+
+// The mock and its picks in draft order, or null if the id does not exist. `select` lists the
+// fields to return, so the seed (D38) and the database's other columns never leave the server.
+// The current pick is not stored (D38): it is the first pick whose prospectId is null.
+export async function getMock(id: string) {
+  return prisma.mock.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      createdAt: true,
+      rounds: true,
+      temp: true,
+      userTeams: true,
+      orderAsOf: true,
+      mockPicks: {
+        select: { overall: true, round: true, teamId: true, prospectId: true },
+        orderBy: { overall: "asc" },
+      },
+    },
+  });
 }
