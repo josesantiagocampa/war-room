@@ -28,23 +28,23 @@ export default async function ProspectsPage() {
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b">
-            <th className="py-2">#</th>
-            <th>Name</th>
-            <th>Pos</th>
-            <th>School</th>
-            <th>Ht</th>
-            <th>Wt</th>
+            <th className="py-2 pr-4">#</th>
+            <th className="pr-4">Name</th>
+            <th className="pr-4">Pos</th>
+            <th className="pr-4">School</th>
+            <th className="pr-4">Ht</th>
+            <th className="pr-4">Wt</th>
           </tr>
         </thead>
         <tbody>
           {prospects.map((p) => (
             <tr key={p.id} className="border-b">
-              <td className="py-1">{p.boardRank}</td>
-              <td>{p.name}</td>
-              <td>{p.position}</td>
-              <td>{p.school}</td>
-              <td>{formatHeight(p.heightIn)}</td>
-              <td>{p.weightLb}</td>
+              <td className="py-1 pr-4">{p.boardRank}</td>
+              <td className="pr-4">{p.name}</td>
+              <td className="pr-4">{p.position}</td>
+              <td className="pr-4">{p.school}</td>
+              <td className="pr-4">{formatHeight(p.heightIn)}</td>
+              <td className="pr-4">{p.weightLb}</td>
             </tr>
           ))}
         </tbody>

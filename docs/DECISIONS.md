@@ -16,6 +16,16 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D39. Put the live link on the resume now (prospect board and API), before Tasks 11 and 12
+- **Date / week:** 2026-11-02, Week 1 (between tasks 10 and 11)
+- **Question:** Should the resume carry the Vercel link now, when it only shows the prospect board and the API, or wait until Task 12 makes the draft playable?
+- **Chose:** Put the link on the resume now. The production address stays the same and every push to `master` redeploys it, so the link improves by itself as Tasks 11 and 12 land. Before the resume goes out: replace the Create Next App home page, get a working `DATABASE_URL` into Vercel (the pooled URL was rejected, see D38 and TASKS.md item 10), and check `/api/health` on the production address. The resume is updated again only for big features (AI trades and later).
+- **Options considered:** Waiting until Task 12, which is what D32 planned ("applying with the link as soon as Task 12 works"). It loses a week or more of applications, and the link is the same either way.
+- **Why:** Jose: "the link will be updating by itself as i commit, in a day or 2 of locked in the project would be clean," and the resume bullets stay the same, so the only later update is for the AI trades.
+- **Added by Claude (accepted):** copy the address from the Vercel project's Domains section, not a per-deployment URL (that one is a frozen snapshot); CI does not gate the Vercel deploy (Weekend 0 quiz Q1), so a bad push to `master` goes live and risky work should go on a branch with a preview URL; the bullets should claim only what exists on the day they are sent (engine, API, database, CI and deploy), and the 409 stale-pick guard or the playable draft are added to them when Tasks 11 and 12 ship; the home page and README carry an "in progress" status line so a visitor today is not misled.
+- **Not decided yet:** the exact home page text and README lead (Jose is to give his approach first).
+- **Revisit if:** The plain prospect-board link gets no responses (the same trigger as D32), or a broken deploy is seen by a visitor.
+
 ### D38. Create and read endpoints: the user sends rounds, temp and teams; one transaction writes the mock and a row for every slot
 - **Date / week:** 2026-11-01, Week 1 (task 10)
 - **Question:** What does `POST /api/mocks` take and save, what does `GET /api/mocks/:id` return, and how do we avoid a half-built mock?
