@@ -16,6 +16,16 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D40. Pick and advance endpoints: separate calls, a 409 for stale requests, and a guard built into the write
+- **Date / week:** 2026-11-02, Week 1 (task 11)
+- **Question:** How do the user's pick and the CPU picks reach the database, and how does the server refuse a double click or a pick made out of turn?
+- **Chose:** Two endpoints, `POST /api/mocks/:id/pick` (saves the user's one pick) and `POST /api/mocks/:id/advance` (loads the saved picks, calls `advance`, saves only the new CPU picks). The browser calls `/pick`, then `/advance` (option B). A stale or wrong-turn request gets 409 `CONFLICT`: the request is well formed but conflicts with the current state (the current pick is the first `MockPick` with a null `prospectId`, D38). The guard sits inside the write: a conditional `updateMany` on `{ mockId, overall, prospectId: null }`, and a `count` of 0 means someone else got there first, so the code returns 409. The database does not raise an error for a write that matches no rows; the code has to check the count. `/advance` only fills empty picks, so calling it again is safe.
+- **Added by Claude at the Design checkpoint (accepted, no objection):** three steps to keep each diff small (1: the `CONFLICT` code, a pure `checkPick` in `lib/mock-pick.ts` and its tests; 2: `/pick`; 3: `/advance`); `checkPick` is pure so the 409 rules can be tested without a database; one `TODO(human)` for mapping each rejection reason to a status and message.
+- **Options considered:** `/pick` also running `advance` in the same request (option A: one call for the browser, but the task list names two endpoints and Jose chose B). Checking the pick first and writing afterwards (two requests can both pass the check before either writes). A stored `Mock.currentPick` to compare against (dropped in D38; the null `prospectId` does the same job with one source of truth).
+- **Why:** Jose: "B is fine"; for a stale request, "pick 7 but current 8 is 409, no? its not the current state"; and that a second simultaneous request would see the pick no longer null and be rejected. His first answer on option B ("the draft breaks since we would be stuck in a pick that was already done") was corrected: if `/advance` never arrives, the next pick is a CPU team that has not picked yet, and a retry finishes the job. That is why `/advance` has to be safe to call again.
+- **Not decided yet:** the status and message for "not your team" and "prospect already taken" (Jose's `TODO(human)` in Step 1).
+- **Revisit if:** the browser making two calls per pick feels slow or fails often (switch to option A), or auth arrives in Week 2 and "not your team" becomes a 403.
+
 ### D39. Put the live link on the resume now (prospect board and API), before Tasks 11 and 12
 - **Date / week:** 2026-11-02, Week 1 (between tasks 10 and 11)
 - **Question:** Should the resume carry the Vercel link now, when it only shows the prospect board and the API, or wait until Task 12 makes the draft playable?

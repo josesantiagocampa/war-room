@@ -1,6 +1,6 @@
 // The codes the browser can branch on. This is a union of string literals: the compiler
 // rejects any other string, so a typo like "BADBODY" fails at build time, not in the browser.
-export type ErrorCode = "BAD_BODY" | "NOT_FOUND" | "UNAVAILABLE";
+export type ErrorCode = "BAD_BODY" | "NOT_FOUND" | "UNAVAILABLE" | "CONFLICT";
 
 // D38: every error body has this one shape. `field` only appears when one input is at fault.
 export type ApiError = {
