@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createMockSchema } from "@/lib/mocks";
+import { createMockSchema, pickSchema } from "@/lib/mocks";
 
 const valid = { rounds: 3, temp: 0.5, userTeams: ["NYJ"] };
 
@@ -36,5 +36,29 @@ describe("createMockSchema", () => {
     const { temp, ...withoutTemp } = valid;
     void temp;
     expect(createMockSchema.safeParse(withoutTemp).success).toBe(false);
+  });
+});
+
+describe("pickSchema", () => {
+  const validPick = { overall: 8, prospectId: "jeremiah-smith" };
+
+  test("accepts a valid body", () => {
+    expect(pickSchema.safeParse(validPick).success).toBe(true);
+  });
+
+  test("rejects an overall that is not a whole number of 1 or more", () => {
+    for (const overall of [0, -3, 2.5, "8"]) {
+      const result = pickSchema.safeParse({ ...validPick, overall });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0].path).toEqual(["overall"]);
+    }
+  });
+
+  test("rejects a missing, empty or non-text prospectId", () => {
+    for (const prospectId of [undefined, "", 12]) {
+      const result = pickSchema.safeParse({ ...validPick, prospectId });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0].path).toEqual(["prospectId"]);
+    }
   });
 });
