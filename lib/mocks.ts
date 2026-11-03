@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import type { ErrorCode } from "@/lib/api/errors";
 import { prisma } from "@/lib/db";
-import { advance } from "@/lib/draft/advance";
+import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
 import { getProspects } from "@/lib/prospects";
@@ -120,6 +120,88 @@ export async function makePick(mockId: string, input: PickBody): Promise<MakePic
   if (count === 0) return { ok: false, error: rejectionToError("wrong_turn") };
 
   return { ok: true, overall: input.overall, prospectId: input.prospectId };
+}
+
+// Why `advanceMock` has nothing to do (D40). Both are 409: the request is fine, the draft's state says no.
+export type NothingToAdvance = "your_turn" | "draft_over";
+
+export function nothingToAdvance(reason: NothingToAdvance): PickFailure {
+  // No `default`, as in `rejectionToError`: a new reason that is not handled here is a compile error.
+  switch (reason) {
+    case "your_turn":
+      return { status: 409, code: "CONFLICT", message: "it is your turn, pick a player" };
+    case "draft_over":
+      return { status: 409, code: "CONFLICT", message: "the draft is over, there are no more picks to make" };
+  }
+}
+
+// Thrown inside the transaction when another request filled a pick first. Throwing is what makes
+// Prisma roll back the picks this request already wrote; the `catch` below turns it into a 409.
+class AdvanceRaceError extends Error {}
+
+export type AdvanceResult =
+  | { ok: true; picks: { overall: number; prospectId: string }[] }
+  | { ok: false; error: PickFailure };
+
+// Runs the CPU picks from where the saved picks stop until a user team is on the clock (D40).
+export async function advanceMock(mockId: string): Promise<AdvanceResult> {
+  // Its own query on purpose: this one needs the seed, and `getMock` (which GET returns) must not carry it.
+  const mock = await prisma.mock.findUnique({
+    where: { id: mockId },
+    select: {
+      seed: true,
+      temp: true,
+      userTeams: true,
+      mockPicks: { select: { overall: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
+    },
+  });
+  if (!mock) return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no mock with that id" } };
+
+  const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getProspects()]);
+  const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
+
+  // The mock's own rows are the truth for who owns each pick (trades will change `teamId` later).
+  const owner = mock.mockPicks.map((pick) => pick.teamId);
+  // The saved picks in the shape `advance` expects. Checking `=== null` inside the ternary lets
+  // TypeScript narrow `prospectId` from `string | null` to `string` in the other branch.
+  const saved: DraftPick[] = mock.mockPicks.flatMap((pick) =>
+    pick.prospectId === null ? [] : [{ overall: pick.overall, prospectId: pick.prospectId, team: pick.teamId }],
+  );
+
+  // Same seed and same temperature as `createMock`, or the CPU picks would not match the ones already saved.
+  const draft = advance(saved, prospects, teams, owner, mock.userTeams, mock.seed, {
+    ...DEFAULT_PICK_SETTINGS,
+    temperature: mock.temp,
+  });
+  // `advance` returns the saved picks first, then the new ones.
+  const fresh = draft.slice(saved.length);
+
+  if (fresh.length === 0) {
+    return { ok: false, error: nothingToAdvance(saved.length === owner.length ? "draft_over" : "your_turn") };
+  }
+
+  try {
+    // Up to ~25 sequential writes over the network; the default 5 s limit is too close for Neon.
+    await prisma.$transaction(
+      async (tx) => {
+        for (const pick of fresh) {
+          // Same conditional write as `makePick`: the row changes only if it is still empty.
+          const { count } = await tx.mockPick.updateMany({
+            where: { mockId, overall: pick.overall, prospectId: null },
+            data: { prospectId: pick.prospectId },
+          });
+          if (count === 0) throw new AdvanceRaceError();
+        }
+      },
+      { timeout: 15_000 },
+    );
+  } catch (error) {
+    // A lost race is a stale request (409), not an outage (503); anything else is rethrown for the route.
+    if (error instanceof AdvanceRaceError) return { ok: false, error: rejectionToError("wrong_turn") };
+    throw error;
+  }
+
+  return { ok: true, picks: fresh.map(({ overall, prospectId }) => ({ overall, prospectId })) };
 }
 
 // The mock and its picks in draft order, or null if the id does not exist. `select` lists the
