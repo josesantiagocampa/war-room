@@ -29,6 +29,10 @@ Done when: you can run a full 3-round mock end to end in the browser, ugly but c
 - [x] **11. Advance and pick endpoints.** `POST /api/mocks/:id/advance` and `POST /api/mocks/:id/pick`, saved in a transaction, with a stale-request guard that returns 409. Error handling is your decision. *(Claude + TODO(human))* Done when: a wrong-turn or double pick returns 409, tested. (`checkPick` in `lib/mock-pick.ts` with 10 tests; `makePick` and `advanceMock` in `lib/mocks.ts`; routes under `app/api/mocks/[id]/pick` and `advance`; see D40. Called by hand with curl.exe: wrong turn, repeat pick and repeat advance all return 409. Known gap: the lost-race branch (`count` 0) has no automated test, it needs a test database.)
 - [x] **12. Ugly draft board.** A client component with pick order, available players and a pick button, wired to the endpoints. *(Claude + TODO(human))* Done when: you finish a full 3-round mock in the browser. (`app/new/` setup form, `app/mock/[id]/page.tsx` server page and `draft-board.tsx` client board; `/pick` now also runs the CPU picks, see D41 and D42. Jose played a full 3-round draft as NO locally: 101 rows, 0 empty. Claude wrote `mergePicks` at his request. Known gaps: no unit test for `mergePicks`; live site not checked yet, and the pooled Neon URL gap from task 10 may still break it.)
 
+## Follow-ups
+
+- [ ] **Inactive prospects in saved mocks (D43).** `getProspects()` returns only active players, so the mock page and `advance` cannot look up a prospect who was picked and later set to `active = false`. Split "who can still be picked" (active only) from "look up a name or position" (all prospects). Touches `lib/prospects.ts`, `app/mock/[id]/page.tsx` and `lib/mocks.ts`, so plan first. *(Jose designs; Claude + TODO(human))* Done when: a saved mock with an inactive player picked shows his name and position, and his team's needs drop correctly. Until then, do not set `active = false` for anyone who may already be in a saved mock.
+
 ## Later weeks (not planned in detail yet)
 
 Week 2: trades and AI. Week 3: UI polish, share page, Sentry, Playwright. Week 4: ship and get users. See `docs/SPEC.md`.

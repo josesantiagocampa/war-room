@@ -16,6 +16,17 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D43. Board refresh from two outside lists; hide prospects with `active`, never delete; fix the lookup later
+- **Date / week:** 2026-11-04, Week 1 (after V1)
+- **Question:** How do we refresh `data/prospects.csv` from two new outside rankings, and what happens to board players that neither ranking has?
+- **Chose:** Merged the current board, a 167-player ranking (list A) and a 100-pick mock draft (list B) by averaging each player's rank on the lists he appears in (ties broken by current board rank), then Jose adjusted the top by hand (Mestemaker and Mensah swapped, Manning to 20, Goosby, Echoles and Marsh up, Dante Moore down). 26 new players were added, plus Conner Weigman (6'3", 210, height and weight from Jose). Ranks run 1-177 with no gaps. The seven board players on neither list (Oyebadejo, Vonnahme, Ibirogba, Strong, Hoover, Evan Stewart, Chaplin) are `active = false`. Julian Sayin, the eighth, was set back to `active = true` after a saved mock showed his raw id on pick 64.
+- **Amends D23:** the board was meant to change only at the end of the season; Jose updated it now. Reason not stated beyond wanting the refreshed order.
+- **Options considered:** Dropping players from the CSV (does nothing: the seed never deletes, and D28 forbids deletes). Deleting them (blocked by the foreign key from mock picks). Keeping all 8 active (not chosen; Jose wanted them out of the pool).
+- **Why:** Jose: "well i dont know if we should remove people. i wanted to remove them but i think past drafts would suffer." He chose `active = false` for the eight, then, after the bug: "lets do data fix for now but keep in mind the code fix. we will do that later."
+- **Claude's defaults, not Jose's choices:** equal weight for all three lists, a player missing from a list is averaged over the lists he is on (no penalty), and the three-way match was by name only. Jose never answered the questions about weights or missing players. Julian Sayin and other board-only players keep their old rank as their only data point.
+- **Known bug (accepted for now):** the mock page and the CPU need-dropping both read `getProspects()`, which returns only active players. A saved pick of an inactive player shows its raw id on the board, and that team's drafted-position lookup in `advance` returns undefined. Only Sayin was seen; the other seven were not checked against saved mocks.
+- **Revisit if:** the lookup fix is done (name and position lookup over all prospects, active-only for who can still be picked; see TASKS.md), or any of the seven inactive players turns out to be in a saved mock.
+
 ### D42. Pick and CPU picks in one request, all or nothing (supersedes D40's "separate calls" and the click flow in D41)
 - **Date / week:** 2026-11-04, Week 1 (task 12, step 2 design)
 - **Question:** With `/pick` and `/advance` as two requests, a closed tab or a failed second call leaves the user's pick saved with a CPU team on the clock, and nothing on the page can move the draft again. How should the board avoid that?
