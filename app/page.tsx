@@ -38,9 +38,12 @@ export default function Home() {
       {/* <Link> is Next.js's <a>: clicking it swaps the page without a full browser reload. */}
       <div className="mb-8 flex flex-wrap gap-3">
         <Link
-          href="/prospects"
+          href="/new"
           className="rounded bg-foreground px-4 py-2 font-medium text-background"
         >
+          Start a new mock
+        </Link>
+        <Link href="/prospects" className="rounded border px-4 py-2 font-medium">
           Browse the prospect board
         </Link>
         <Link href="/draft-order" className="rounded border px-4 py-2 font-medium">
