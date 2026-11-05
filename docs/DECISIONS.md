@@ -16,6 +16,17 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D42. Pick and CPU picks in one request, all or nothing (supersedes D40's "separate calls" and the click flow in D41)
+- **Date / week:** 2026-11-04, Week 1 (task 12, step 2 design)
+- **Question:** With `/pick` and `/advance` as two requests, a closed tab or a failed second call leaves the user's pick saved with a CPU team on the clock, and nothing on the page can move the draft again. How should the board avoid that?
+- **Chose:** One endpoint saves the user's pick and runs the CPU picks up to the next user turn in a single transaction. If any part fails, nothing is saved, the user sees an error and retries.
+- **Options considered:** Keep two endpoints and have the board notice a CPU-turn state and call `/advance` itself (works, but the database can still sit in the stuck state between the two requests). On a failed CPU run, keep the user's pick and report the failure (nothing lost for the user, but it brings back the stuck state and needs a retry path).
+- **Why:** Jose: "roll everything back. It's this all or nothing approach I prefer. I wouldn't want to have my db stuck in the middle of the draft. Rather the user retry." Retrying is cheap because the RNG is seeded and the CPU picks are rebuilt from the saved picks, so a retry computes the same picks. Jose first thought a click handler calling two endpoints was one atomic operation; corrected: each request is its own transaction, so two requests can be left half-done.
+- **No CPU picks after the user's pick:** the response is the same shape with only the user's pick. Jose: the board can tell "your turn again" because the team on the clock is checked against `userTeams` (every row already carries its `teamId`, so the response does not need to). No empty row means the draft is finished.
+- **Cost accepted:** one request now takes as long as the pick plus up to ~25 CPU writes (D40's 15 s transaction timeout), and a failure makes the user choose again.
+- **Also chose:** remove the `/advance` route (nothing would call it). Jose: "there is a difference between owning a pick, making a pick and advancing, no? I think deleting the endpoint makes sense." The CPU-run logic stays as a function in `lib/mocks.ts`. The merge is its own step, committed before the board.
+- **Revisit if:** the request is too slow on Neon, or a trade endpoint (Week 2) needs the CPU picks to run without a user pick. A user who trades away the pick on the clock leaves a CPU team on the clock, so that endpoint must run the CPU picks itself.
+
 ### D41. Draft board: one page for ongoing and finished mocks, picks held in client state, refetch after any error
 - **Date / week:** 2026-11-03, Week 1 (task 12)
 - **Question:** How does the browser run a full mock against the four mock endpoints, and what does the link to a finished draft point to?
@@ -27,7 +38,7 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 - **Known gap:** D31 says `temp` is an Int from 1 to 100, but `createMockSchema` accepts a number from 0 to 1. The form follows the code; D31 needs a line.
 - **Revisit if:** users want to know when a draft finished (add `completedAt`), anyone besides the creator should not be able to pick for a mock (auth, Week 2), or the refetch after errors feels slow.
 
-### D40. Pick and advance endpoints: separate calls, a 409 for stale requests, and a guard built into the write
+### D40. Pick and advance endpoints: separate calls, a 409 for stale requests, and a guard built into the write (separate calls superseded by D42: `/advance` removed, `/pick` also runs the CPU picks)
 - **Date / week:** 2026-11-02, Week 1 (task 11)
 - **Question:** How do the user's pick and the CPU picks reach the database, and how does the server refuse a double click or a pick made out of turn?
 - **Chose:** Two endpoints, `POST /api/mocks/:id/pick` (saves the user's one pick) and `POST /api/mocks/:id/advance` (loads the saved picks, calls `advance`, saves only the new CPU picks). The browser calls `/pick`, then `/advance` (option B). A stale or wrong-turn request gets 409 `CONFLICT`: the request is well formed but conflicts with the current state (the current pick is the first `MockPick` with a null `prospectId`, D38). The guard sits inside the write: a conditional `updateMany` on `{ mockId, overall, prospectId: null }`, and a `count` of 0 means someone else got there first, so the code returns 409. The database does not raise an error for a write that matches no rows; the code has to check the count. `/advance` only fills empty picks, so calling it again is safe.

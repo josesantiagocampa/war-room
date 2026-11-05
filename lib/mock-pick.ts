@@ -40,7 +40,7 @@ export function rejectionToError(reason: PickRejection): { status: number; code:
     case "wrong_turn":
       return { status: 409, code: "CONFLICT", message: "that pick is no longer on the clock, reload the board" };
     case "not_your_team":
-      return { status: 409, code: "CONFLICT", message: "the team on the clock is not yours, advance the draft first" };
+      return { status: 409, code: "CONFLICT", message: "the team on the clock is not yours, reload the board" };
     case "prospect_taken":
       return { status: 409, code: "CONFLICT", message: "that player was already drafted, choose another" };
   }

@@ -84,7 +84,10 @@ export type PickBody = z.infer<typeof pickSchema>;
 // Everything the route needs to build an error response. `field` is only set when one input is at fault.
 export type PickFailure = { status: number; code: ErrorCode; message: string; field?: string };
 
-export type MakePickResult = { ok: true; overall: number; prospectId: string } | { ok: false; error: PickFailure };
+// `picks` is the user's pick followed by the CPU picks saved with it (D42), in draft order.
+export type MakePickResult =
+  | { ok: true; picks: { overall: number; prospectId: string }[] }
+  | { ok: false; error: PickFailure };
 
 // `checkPick` only looks for the prospect among the saved picks, so a made-up id passes it.
 // This is the lookup rule: null means the prospect can be picked, otherwise the answer to send.
@@ -97,54 +100,15 @@ export function prospectRejection(prospect: { active: boolean } | null): PickFai
   return { status: 404, code: "NOT_FOUND", message: "that player is not available, choose another", field: "prospectId" };
 }
 
-// Saves the user's pick. Two guards, because two requests can pass the first one at the same time:
-// `checkPick` is the early, readable check; the conditional write at the end is the real one (D40).
-export async function makePick(mockId: string, input: PickBody): Promise<MakePickResult> {
-  const mock = await getMock(mockId);
-  if (!mock) return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no mock with that id" } };
-
-  const check = checkPick(mock.mockPicks, mock.userTeams, input);
-  if (!check.ok) return { ok: false, error: rejectionToError(check.reason) };
-
-  const prospect = await prisma.prospect.findUnique({ where: { id: input.prospectId }, select: { active: true } });
-  const problem = prospectRejection(prospect);
-  if (problem) return { ok: false, error: problem };
-
-  // One statement, so the database decides atomically: the row changes only if it is still empty.
-  // `updateMany` does not error when nothing matches; it reports how many rows it changed.
-  const { count } = await prisma.mockPick.updateMany({
-    where: { mockId, overall: input.overall, prospectId: null },
-    data: { prospectId: input.prospectId },
-  });
-  // 0 rows: another request filled this pick after we read the board. Same answer as a stale pick.
-  if (count === 0) return { ok: false, error: rejectionToError("wrong_turn") };
-
-  return { ok: true, overall: input.overall, prospectId: input.prospectId };
-}
-
-// Why `advanceMock` has nothing to do (D40). Both are 409: the request is fine, the draft's state says no.
-export type NothingToAdvance = "your_turn" | "draft_over";
-
-export function nothingToAdvance(reason: NothingToAdvance): PickFailure {
-  // No `default`, as in `rejectionToError`: a new reason that is not handled here is a compile error.
-  switch (reason) {
-    case "your_turn":
-      return { status: 409, code: "CONFLICT", message: "it is your turn, pick a player" };
-    case "draft_over":
-      return { status: 409, code: "CONFLICT", message: "the draft is over, there are no more picks to make" };
-  }
-}
-
 // Thrown inside the transaction when another request filled a pick first. Throwing is what makes
 // Prisma roll back the picks this request already wrote; the `catch` below turns it into a 409.
 class AdvanceRaceError extends Error {}
 
-export type AdvanceResult =
-  | { ok: true; picks: { overall: number; prospectId: string }[] }
-  | { ok: false; error: PickFailure };
-
-// Runs the CPU picks from where the saved picks stop until a user team is on the clock (D40).
-export async function advanceMock(mockId: string): Promise<AdvanceResult> {
+// Saves the user's pick and the CPU picks that follow it in ONE transaction (D42): every pick is
+// saved or none is, so a failure can never leave a CPU team on the clock. Two guards, because two
+// requests can pass the first one at the same time: `checkPick` is the early, readable check; the
+// conditional writes at the end are the real one (D40).
+export async function makePick(mockId: string, input: PickBody): Promise<MakePickResult> {
   // Its own query on purpose: this one needs the seed, and `getMock` (which GET returns) must not carry it.
   const mock = await prisma.mock.findUnique({
     where: { id: mockId },
@@ -157,6 +121,13 @@ export async function advanceMock(mockId: string): Promise<AdvanceResult> {
   });
   if (!mock) return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no mock with that id" } };
 
+  const check = checkPick(mock.mockPicks, mock.userTeams, input);
+  if (!check.ok) return { ok: false, error: rejectionToError(check.reason) };
+
+  const prospect = await prisma.prospect.findUnique({ where: { id: input.prospectId }, select: { active: true } });
+  const problem = prospectRejection(prospect);
+  if (problem) return { ok: false, error: problem };
+
   const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getProspects()]);
   const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
 
@@ -167,29 +138,29 @@ export async function advanceMock(mockId: string): Promise<AdvanceResult> {
   const saved: DraftPick[] = mock.mockPicks.flatMap((pick) =>
     pick.prospectId === null ? [] : [{ overall: pick.overall, prospectId: pick.prospectId, team: pick.teamId }],
   );
+  // The user's pick goes on the end of the saved picks, so `advance` carries on from the pick after it.
+  const userPick: DraftPick = { overall: input.overall, prospectId: input.prospectId, team: owner[input.overall - 1] };
 
   // Same seed and same temperature as `createMock`, or the CPU picks would not match the ones already saved.
-  const draft = advance(saved, prospects, teams, owner, mock.userTeams, mock.seed, {
+  const draft = advance([...saved, userPick], prospects, teams, owner, mock.userTeams, mock.seed, {
     ...DEFAULT_PICK_SETTINGS,
     temperature: mock.temp,
   });
-  // `advance` returns the saved picks first, then the new ones.
+  // `advance` returns the saved picks first, then the new ones: the user's pick, then the CPU's.
   const fresh = draft.slice(saved.length);
-
-  if (fresh.length === 0) {
-    return { ok: false, error: nothingToAdvance(saved.length === owner.length ? "draft_over" : "your_turn") };
-  }
 
   try {
     // Up to ~25 sequential writes over the network; the default 5 s limit is too close for Neon.
     await prisma.$transaction(
       async (tx) => {
         for (const pick of fresh) {
-          // Same conditional write as `makePick`: the row changes only if it is still empty.
+          // The row changes only if it is still empty. `updateMany` does not error when nothing
+          // matches; it reports how many rows it changed.
           const { count } = await tx.mockPick.updateMany({
             where: { mockId, overall: pick.overall, prospectId: null },
             data: { prospectId: pick.prospectId },
           });
+          // 0 rows: another request filled this pick after we read the board. Same answer as a stale pick.
           if (count === 0) throw new AdvanceRaceError();
         }
       },
@@ -201,6 +172,9 @@ export async function advanceMock(mockId: string): Promise<AdvanceResult> {
     throw error;
   }
 
+  // `fresh` is your pick plus the CPU picks after it, and only your pick when your next pick comes straight
+  // away or yours was the last one. That needs no special case (D42): the board merges `picks` into its rows,
+  // then the first empty row says whose turn it is (`userTeams` has its `teamId`), and no empty row means finished.
   return { ok: true, picks: fresh.map(({ overall, prospectId }) => ({ overall, prospectId })) };
 }
 

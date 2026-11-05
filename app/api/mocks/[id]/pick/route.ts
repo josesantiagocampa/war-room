@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { status, code, message, field } = result.error;
       return errorResponse(status, code, message, field);
     }
-    return Response.json({ overall: result.overall, prospectId: result.prospectId });
+    return Response.json({ picks: result.picks });
   } catch (error) {
     console.error("could not save pick", error);
     return errorResponse(503, "UNAVAILABLE", "could not save the pick right now, please try again");
