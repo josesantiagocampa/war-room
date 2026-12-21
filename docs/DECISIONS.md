@@ -53,11 +53,12 @@ One entry per design decision, newest first. Numbers are stable because code com
 - **Revisit if:** Users can farm value from the 95% deals, or offers feel too easy or too hard.
 
 ### D43. Board refresh from outside rankings; hide prospects, never delete
-*2026-11-04*
-- **Decision:** Refresh `data/prospects.csv` by averaging each player's rank across the existing board, a 167-player ranking and a 100-pick mock draft, then adjust the top by hand. Players missing from both outside lists are marked `active = false`.
-- **Alternatives:** Removing them from the CSV (the seed never deletes) or deleting the rows (blocked by the foreign key from saved picks).
-- **Known bug:** Pages and the CPU need logic load only active prospects, so a saved mock that picked a now-inactive player shows the raw id. Planned fix: look up names and positions across all prospects, and use active ones only for who can still be picked.
-- **Revisit if:** The lookup fix is done.
+*2026-11-04* (board refreshed again 2026-12-21)
+- **Decision:** `data/prospects.csv` ranks players by the average of a 173-player ranking and a 100-pick mock draft. A player missing from one list counts as just past its end, and one high mock pick absent from the ranking is placed by hand. Players in neither list are marked `active = false`. Every page or rule that names a saved pick loads all prospects, and only the choice of who can still be picked uses `active`.
+- **Alternatives:** Averaging the previous board in as a third list, which keeps stale ranks alive. Removing hidden players from the CSV (the seed never deletes) or deleting the rows (blocked by the foreign key from saved picks).
+- **Why:** The two newest sources replace older opinions, and saved mocks keep their players.
+- **Known limits:** A refresh changes the grades of old mocks, which are calculated on view. The mock draft has no height or weight, so those are entered by hand for a mock-only player.
+- **Revisit if:** New rankings arrive.
 
 ### D42. Pick and CPU picks in one request, all or nothing
 *2026-11-04*
