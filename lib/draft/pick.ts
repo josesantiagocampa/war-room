@@ -2,7 +2,8 @@ import type { Persona, Position } from "@/generated/prisma/enums";
 
 // Only the fields scoring reads. Any object with these fields fits, so a full Prisma
 // Prospect or Team can be passed in as-is (TypeScript checks the shape, not the name).
-export type Candidate = { id: string; boardRank: number; position: Position };
+// `active` false means hidden from the board: never chosen, but still counted once drafted (D43).
+export type Candidate = { id: string; boardRank: number; position: Position; active: boolean };
 export type PickTeam = { persona: Persona; needs: Position[] };
 
 export type PickSettings = {

@@ -8,7 +8,15 @@ import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
 export type BoardPick = { overall: number; round: number; teamId: string; prospectId: string | null };
-export type BoardProspect = { id: string; name: string; position: string; school: string; boardRank: number };
+// `prospects` includes hidden players (`active` false) so their picks still show a name (D43).
+export type BoardProspect = {
+  id: string;
+  name: string;
+  position: string;
+  school: string;
+  boardRank: number;
+  active: boolean;
+};
 // What POST /pick sends back: the user's pick followed by the CPU picks saved with it (D42).
 type NewPick = { overall: number; prospectId: string };
 
@@ -52,7 +60,7 @@ export default function DraftBoard({
   const yourTurn = onClock !== undefined && userTeams.includes(onClock.teamId);
   const taken = new Set(picks.flatMap((pick) => (pick.prospectId === null ? [] : [pick.prospectId])));
   // `prospects` arrives sorted best-ranked first, and filter keeps that order.
-  const available = prospects.filter((prospect) => !taken.has(prospect.id));
+  const available = prospects.filter((prospect) => prospect.active && !taken.has(prospect.id));
   const prospectById = new Map(prospects.map((prospect) => [prospect.id, prospect]));
 
   // After a failed pick the board may be out of date (409), so it replaces its picks with the server's.
@@ -107,7 +115,7 @@ export default function DraftBoard({
             return (
               <li key={pick.overall} className={pick.overall === onClock?.overall ? "font-bold" : ""}>
                 {pick.overall}. {pick.teamId}:{" "}
-                {/* The id is the fallback in case a drafted player is no longer in the list. */}
+                {/* The id is the fallback for a player added after this page was loaded. */}
                 {pick.prospectId === null ? "-" : prospect ? `${prospect.name} (${prospect.position})` : pick.prospectId}
               </li>
             );

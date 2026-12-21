@@ -4,7 +4,7 @@ import { advance, type Pick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type Candidate, type PickTeam } from "@/lib/draft/pick";
 
 function prospect(boardRank: number, position: Position = "WR"): Candidate {
-  return { id: `p${boardRank}`, boardRank, position };
+  return { id: `p${boardRank}`, boardRank, position, active: true };
 }
 
 // A tiny draft: 6 prospects, 3 teams, 6 slots. owner[0] owns pick 1, owner[5] owns pick 6.
@@ -94,6 +94,23 @@ describe("advance", () => {
     const noNoise = { ...DEFAULT_PICK_SETTINGS, temperature: 0 };
 
     const result = advance([], board, needy, ["XXX", "XXX"], [], 1, noNoise);
+
+    expect(result.map((pick) => pick.prospectId)).toEqual(["p1", "p3"]);
+  });
+
+  test("a hidden player is never picked, and still fills the need once drafted (D43)", () => {
+    // p1 was drafted before being hidden. p2 is hidden and undrafted, so it must be skipped.
+    const board = [
+      { ...prospect(1, "CB"), active: false },
+      { ...prospect(2, "WR"), active: false },
+      prospect(3, "WR"),
+      prospect(4, "CB"),
+    ];
+    const needy: Record<string, PickTeam> = { XXX: { persona: "NEEDS_DRIVEN", needs: ["CB"] } };
+    const noNoise = { ...DEFAULT_PICK_SETTINGS, temperature: 0 };
+    const draft: Pick[] = [{ overall: 1, prospectId: "p1", team: "XXX" }];
+
+    const result = advance(draft, board, needy, ["XXX", "XXX"], [], 1, noNoise);
 
     expect(result.map((pick) => pick.prospectId)).toEqual(["p1", "p3"]);
   });

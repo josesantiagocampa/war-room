@@ -9,7 +9,7 @@ import { offerMessages, type OfferWithMessage } from "@/lib/llm/offer-messages";
 import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
 import { applyTrade, findOffer, tradeRejectionToError, type AcceptOfferBody, type TradeBody } from "@/lib/mock-trade";
-import { getProspects } from "@/lib/prospects";
+import { getAllProspects, getProspects } from "@/lib/prospects";
 import { cpuOffers } from "@/lib/trades/offers";
 import { evaluateTrade, type TradeOffer } from "@/lib/trades/trades";
 
@@ -109,9 +109,10 @@ export function prospectRejection(prospect: { active: boolean } | null): PickFai
 // Prisma roll back the picks this request already wrote; the `catch` below turns it into a 409.
 class AdvanceRaceError extends Error {}
 
-// The reference data `advance` needs: who is left to pick, and what each team wants.
+// The reference data `advance` needs: the players and what each team wants. Hidden players come
+// too, so one drafted earlier still fills its team's need (D43).
 async function loadDraftData() {
-  const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getProspects()]);
+  const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getAllProspects()]);
   const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
   return { teams, prospects };
 }

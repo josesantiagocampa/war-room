@@ -11,7 +11,7 @@ import {
 import { createRng } from "@/lib/draft/rng";
 
 function prospect(boardRank: number, position: Position = "WR"): Candidate {
-  return { id: `p${boardRank}`, boardRank, position };
+  return { id: `p${boardRank}`, boardRank, position, active: true };
 }
 
 const noNeeds: PickTeam = { persona: "BEST_AVAILABLE", needs: [] };

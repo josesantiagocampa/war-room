@@ -69,7 +69,8 @@ export function cpuOffers(
   if (!current || !userTeams.includes(current.teamId)) return [];
 
   const taken = new Set(ordered.map((pick) => pick.prospectId));
-  const available = prospects.filter((p) => !taken.has(p.id)).sort((a, b) => a.boardRank - b.boardRank);
+  // `prospects` also holds hidden players, for `remainingNeeds` below; nobody moves up for one.
+  const available = prospects.filter((p) => p.active && !taken.has(p.id)).sort((a, b) => a.boardRank - b.boardRank);
   const price = pickValue(current.overall);
 
   const callers = Object.entries(teams).flatMap(([teamId, team]) => {

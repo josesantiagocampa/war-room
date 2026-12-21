@@ -17,7 +17,10 @@ const player = (boardRank: number, position: Candidate["position"] = "CB"): Cand
   id: `${position}${boardRank}`,
   boardRank,
   position,
+  active: true,
 });
+
+const hidden = (boardRank: number): Candidate => ({ ...player(boardRank), active: false });
 
 // One CPU team, AAA, that needs a cornerback and picks at 10 and 20.
 const offersFor = (prospects: Candidate[], aaaPicks = [10, 20], rows = board({ AAA: aaaPicks })) =>
@@ -68,6 +71,15 @@ describe("who calls", () => {
   test("does not call for a position it has already drafted", () => {
     const rows = [...board({ AAA: [10, 20] }), { overall: 2, teamId: "AAA", prospectId: "CB1" }];
     expect(offersFor([player(1), player(6)], [10, 20], rows)).toEqual([]);
+  });
+
+  test("does not move up for a hidden player (D43)", () => {
+    expect(offersFor([hidden(6)])).toEqual([]);
+  });
+
+  test("counts a drafted player who is now hidden (D43)", () => {
+    const rows = [...board({ AAA: [10, 20] }), { overall: 2, teamId: "AAA", prospectId: "CB1" }];
+    expect(offersFor([hidden(1), player(6)], [10, 20], rows)).toEqual([]);
   });
 
   test("never calls on a CPU team's pick", () => {

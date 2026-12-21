@@ -39,9 +39,9 @@ export function advance(
     const draftCopy = [...draft];
     // Keep picking for CPU teams; stop at a user's pick or when every slot is filled.
     while(!userTeams.includes(owner[overall - 1]) && draftCopy.length != owner.length) {
-        // The pool is every prospect not yet taken, including picks made earlier in this call.
+        // The pool is every active prospect not yet taken, including picks made earlier in this call.
         const prospectIds = draftCopy.map((p) => p.prospectId)
-        const pool = prospects.filter((p) => !prospectIds.includes(p.id));
+        const pool = prospects.filter((p) => p.active && !prospectIds.includes(p.id));
         // A fresh generator per pick, built from the seed and the pick number (D35).
         const rng = createRng(seed, overall);
         const teamId = owner[overall - 1];

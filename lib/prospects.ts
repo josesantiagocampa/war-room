@@ -9,3 +9,9 @@ export async function getProspects() {
     orderBy: { boardRank: "asc" },
   });
 }
+
+// Every prospect, hidden ones included: a saved mock may have drafted a player who was hidden
+// later, and it still needs their name (D43). Callers check `active` before offering a player.
+export async function getAllProspects() {
+  return prisma.prospect.findMany({ orderBy: { boardRank: "asc" } });
+}

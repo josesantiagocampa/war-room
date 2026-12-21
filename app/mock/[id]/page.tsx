@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getGrades, getMock } from "@/lib/mocks";
-import { getProspects } from "@/lib/prospects";
+import { getAllProspects } from "@/lib/prospects";
 import DraftBoard from "./draft-board";
 import Grades from "./grades";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // `params` is a Promise, so it has to be awaited.
 export default async function MockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [mock, prospects, grades] = await Promise.all([getMock(id), getProspects(), getGrades(id)]);
+  const [mock, prospects, grades] = await Promise.all([getMock(id), getAllProspects(), getGrades(id)]);
 
   // `notFound()` throws, which stops rendering and shows the 404 page. Afterwards TypeScript
   // knows `mock` is not null.
@@ -27,13 +27,14 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         userTeams={mock.userTeams}
         initialPicks={mock.mockPicks}
         // Everything in props is sent to the browser, so only the fields the board shows go across
-        // (no height or weight). `getProspects` already sorts best-ranked first.
+        // (no height or weight). `getAllProspects` already sorts best-ranked first.
         prospects={prospects.map((p) => ({
           id: p.id,
           name: p.name,
           position: p.position,
           school: p.school,
           boardRank: p.boardRank,
+          active: p.active,
         }))}
       />
     </main>

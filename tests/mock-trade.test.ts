@@ -50,6 +50,7 @@ describe("advance after a trade", () => {
     id: `p${rank}`,
     boardRank: rank,
     position: "WR" as Position,
+    active: true,
   }));
   const teams: Record<string, PickTeam> = {
     AAA: { persona: "BEST_AVAILABLE", needs: [] },
