@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { z } from "zod";
 import type { ErrorCode } from "@/lib/api/errors";
 import { prisma } from "@/lib/db";
+import { gradeDraft } from "@/lib/grades/grade";
 import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
@@ -312,6 +313,28 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     cpuGives,
     picks: picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId })),
   };
+}
+
+// Grades for a finished draft, worked out on each view and not saved (D47). Null while any pick is empty.
+export async function getGrades(mockId: string) {
+  const mock = await prisma.mock.findUnique({
+    where: { id: mockId },
+    select: {
+      mockPicks: { select: { overall: true, teamId: true, prospectId: true } },
+      trades: {
+        where: { accepted: true },
+        select: { userTeamId: true, cpuTeamId: true, cpuReceives: true, cpuGives: true },
+      },
+    },
+  });
+  if (!mock || mock.mockPicks.some((pick) => pick.prospectId === null)) return null;
+
+  // All prospects, not only active ones: a player can be hidden after being drafted (D43).
+  const [teams, prospects] = await Promise.all([
+    prisma.team.findMany({ select: { id: true, needs: true } }),
+    prisma.prospect.findMany({ select: { id: true, boardRank: true, position: true } }),
+  ]);
+  return gradeDraft(mock.mockPicks, teams, prospects, mock.trades);
 }
 
 // The mock and its picks in draft order, or null if the id does not exist. `select` lists the

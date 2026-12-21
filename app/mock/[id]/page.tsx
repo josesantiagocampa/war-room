@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { getMock } from "@/lib/mocks";
+import { getGrades, getMock } from "@/lib/mocks";
 import { getProspects } from "@/lib/prospects";
 import DraftBoard from "./draft-board";
+import Grades from "./grades";
 
 // Same reason as app/new/page.tsx: the picks change on every request, so nothing may be saved at build time.
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 // `params` is a Promise, so it has to be awaited.
 export default async function MockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [mock, prospects] = await Promise.all([getMock(id), getProspects()]);
+  const [mock, prospects, grades] = await Promise.all([getMock(id), getProspects(), getGrades(id)]);
 
   // `notFound()` throws, which stops rendering and shows the 404 page. Afterwards TypeScript
   // knows `mock` is not null.
@@ -19,6 +20,8 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   return (
     <main className="mx-auto max-w-5xl p-6">
       <h1 className="mb-4 text-2xl font-bold">Mock draft</h1>
+      {/* `grades` is null until the last pick is made. */}
+      {grades && <Grades grades={grades} userTeams={mock.userTeams} />}
       <DraftBoard
         mockId={mock.id}
         userTeams={mock.userTeams}

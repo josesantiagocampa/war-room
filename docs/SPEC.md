@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose. AI messages, grades, share pages and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose and grades for every team. AI messages, share page previews and sign-in are planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -84,9 +84,11 @@ Code decides what is allowed; the LLM chooses among allowed options and speaks i
 - **Failure handling.** Every LLM call has a timeout and Zod validation, with a deterministic choice and template message as fallback. The draft never breaks because the model did.
 - **Cost and abuse limits.** A cap on AI calls per mock and per day. The user sends no free text to the model, so there is no prompt-injection surface.
 
-## Grades (planned)
+## Grades
 
-Code computes each team's score from value captured, needs filled and trade surplus. One batched LLM call writes the explanations, with a template fallback. Grades are stored, so viewing a result makes no AI call.
+Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Grades are currently calculated on view.
+
+**Planned:** one batched LLM call writes the explanations, with a template fallback, and grades are stored so viewing a result makes no AI call.
 
 ## API
 
@@ -97,7 +99,7 @@ Code computes each team's score from value captured, needs filled and trade surp
 | POST | /api/mocks/:id/pick | Make the user's pick and run the CPU picks |
 | POST | /api/mocks/:id/trades | Propose a trade |
 | POST | /api/mocks/:id/trades/:tradeId/respond | Accept or decline a CPU offer (planned) |
-| POST | /api/mocks/:id/complete | Compute and store grades (planned) |
+| POST | /api/mocks/:id/complete | Store grades and explanations (planned) |
 
 A stale request, such as a double click, gets 409 Conflict. The guard is a conditional write inside the database.
 

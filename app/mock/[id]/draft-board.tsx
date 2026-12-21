@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApiError } from "@/lib/api/errors";
 import TradeDialog from "./trade-dialog";
@@ -37,6 +38,7 @@ export default function DraftBoard({
 }) {
   // The only draft state (D41). `initialPicks` is read once, on the first render; after that this board
   // owns `picks` and updates it from the server's answers.
+  const router = useRouter();
   const [picks, setPicks] = useState(initialPicks);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export default function DraftBoard({
       if (!response.ok) return;
       const body = (await response.json()) as { picks: BoardPick[] };
       setPicks(body.picks);
+      if (body.picks.every((pick) => pick.prospectId !== null)) router.refresh();
     } catch {
       // Still offline: the error message already on screen is the useful one.
     }
@@ -79,6 +82,8 @@ export default function DraftBoard({
         const body = (await response.json()) as { picks: NewPick[] };
         // The updater form gets the latest picks, not the ones from when this click happened.
         setPicks((current) => mergePicks(current, body.picks));
+        // Finished: ask the server to render the page again, now with grades. The board keeps its state.
+        if (mergePicks(picks, body.picks).every((pick) => pick.prospectId !== null)) router.refresh();
       } else {
         const failure = (await response.json()) as ApiError;
         setError(failure.error.message);

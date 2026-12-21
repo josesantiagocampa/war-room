@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D47. Draft grades
+*2026-12-21*
+- **Decision:** Every team with a pick is graded from three measures: value (chart value of the board ranks taken over the value of the picks used), needs filled (weighted by priority) and net trade points. Each becomes a percentile among the graded teams, combined 60/30/10 into a 0 to 100 score. Letters are curved by rank, A+ to D. Grades are shown on `/mock/[id]` and calculated on each view.
+- **Alternatives:** 50/30/20 or 45/45/10 weights, a fixed letter scale, a separate results page, storing grades when the draft ends.
+- **Why:** Value leads, and trades only nudge because only the user trades today. A curve keeps a spread of grades. Percentiles stop one measure from swamping the others. Calculating on view avoids a migration until AI explanations need stored grades.
+- **Known limit:** A change to team needs would change the grades of old drafts.
+- **Revisit if:** AI explanations are added (store the grades), or CPU teams start trading.
+
 ### D46. User-proposed trades
 *2026-12-21*
 - **Decision:** `POST /api/mocks/:id/trades` takes the pick on the clock, both teams and the picks each sends. It runs only while the user is on the clock. Every legal offer is saved in a `Trade` table, accepted or declined. An accepted trade changes `teamId` on the picks, and if the user traded away the current pick, the CPU picks run in the same transaction. The board offers this in a shadcn `Dialog` that shows each pick value and both totals.
