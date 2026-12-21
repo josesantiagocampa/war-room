@@ -72,6 +72,7 @@ model Mock {
   orderAsOf   DateTime
   mockPicks   MockPick[]
   trades      Trade[]
+  aiCalls     AiCall[]
 }
 
 model MockPick {
@@ -103,4 +104,32 @@ model Trade {
   cpuReceives Float
   cpuGives    Float
   accepted    Boolean
+}
+
+// How a model call ended. PENDING means it has started and not reported back yet.
+enum AiOutcome {
+  PENDING
+  OK
+  TIMEOUT
+  REFUSAL
+  INVALID
+  ERROR
+}
+
+// One row per call to the model (D48): the cost log, and what the call caps count. No prompt or
+// reply text. The token counts and duration are filled in when the call ends.
+model AiCall {
+  id           String    @id @default(uuid())
+  createdAt    DateTime  @default(now())
+  mockId       String
+  mock         Mock      @relation(fields: [mockId], references: [id])
+  purpose      String    // which feature asked, such as "trade_reply"
+  model        String
+  outcome      AiOutcome @default(PENDING)
+  durationMs   Int?
+  inputTokens  Int?
+  outputTokens Int?
+
+  @@index([mockId])
+  @@index([createdAt])
 }
