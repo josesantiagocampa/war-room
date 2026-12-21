@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D49. CPU trade-up offers
+*2026-12-21*
+- **Decision:** While the user is on the clock, up to 3 CPU teams offer to move up, one offer each. A player is within reach of a pick if the chart value of the player's board rank is at least 80% of the pick's value. A team calls when, at a position it still needs, the best available player is within reach of the current pick, is ranked before the team's next pick, and no other player there ranked at or after that next pick is within reach of it. It offers its cheapest 2 or 3 later picks worth 100% to 150% of the user's pick. Code chooses the offers with no randomness. One model call words all the messages, which name no player. `POST /api/mocks/:id/offers` lists them and `POST /api/mocks/:id/offers/accept` accepts one; the server works the offers out again, and only accepted offers are saved.
+- **Alternatives:** Letting the model pick one offer or none. A fixed number of spots for "within reach". Calling whenever the target will be gone, ignoring other players at the position. No upper limit, or 120%, on the package. Saving every offer and message.
+- **Why:** A move up is worth paying for when waiting leaves nothing comparable, which is a drop between tiers. The chart scales "within reach" with the draft: 2 spots at pick 5, 11 at pick 40. Without an upper limit, late picks drew packages far above their value. Choosing in code keeps the same board giving the same offers.
+- **Known limits:** In simulations on the current data, about 70 to 80% of picks in the first 64 draw three offers. A team that moves up still picks through the normal CPU logic, so it may take someone else. Accepted offers raise the user's trade grade, because the team moving up pays at least full value. Messages are not saved, so each page load on the clock can spend an AI call.
+- **Revisit if:** Calls feel too frequent, late offers are easy profit, or AI call caps are reached in normal use.
+
 ### D48. LLM client and the GM's trade reply
 *2026-12-21*
 - **Decision:** All model calls go through `lib/llm/client.ts`, using the official SDK and `claude-haiku-5-5` with thinking off. A call gets 5 seconds and no retries; any failure returns the caller's fixed fallback, and the client never throws. Each call writes an `AiCall` row (purpose, model, outcome, duration, token counts) before it starts, and no prompt or reply text. Calls stop at 20 per mock and 200 per 24 hours. The first caller is the CPU GM's reply to a trade offer, written after the trade is saved, in the same request, and shown under the code's verdict.

@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, the CPU GM's reply to each offer and grades for every team. CPU trade offers, grade explanations, share page previews and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Grade explanations, share page previews and sign-in are planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -57,7 +57,7 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (101 picks). |
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created. `teamId` changes on a trade. |
-| Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer. |
+| Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer you make, and each CPU offer you accept. |
 | AiCall | mockId, purpose, model, outcome, durationMs, tokens | One per model call. Counted for the caps. No prompt or reply text. |
 | Grade (planned) | | Stored grades. |
 
@@ -76,14 +76,14 @@ The server runs CPU picks up to the user's next turn and saves them with the use
 
 ## Trades and AI GMs
 
-Code decides what is allowed; the LLM chooses among allowed options and speaks in character.
+Code decides what is allowed and which offers are made; the LLM speaks in character.
 
 - **Value model.** Every pick has points from the 2022 Rich Hill Draft Value Chart. A CPU team accepts if it receives at least 100% of the value it gives up (95% for trade-happy GMs).
 - **Rules.** 1 to 3 unused picks per side, and whoever receives the best pick must send at least 2.
-- **CPU offers (planned).** When a team's target is unlikely to last, code generates valid trade-up offers and the LLM picks one or none. It never invents picks or values.
+- **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 or 3 picks to move up. At most 3 teams call per pick, and the LLM only writes their messages.
 - **Counters (planned).** Code finds the smallest extra pick that makes an offer fair.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
-- **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a deterministic choice and template message as fallback. The draft never breaks because the model did.
+- **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a template message as fallback. The draft never breaks because the model did.
 - **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
 
 ## Grades
@@ -100,7 +100,8 @@ Code computes each team's score from value captured (60%), needs filled (30%) an
 | GET | /api/mocks/:id | Read a mock and its picks |
 | POST | /api/mocks/:id/pick | Make the user's pick and run the CPU picks |
 | POST | /api/mocks/:id/trades | Propose a trade |
-| POST | /api/mocks/:id/trades/:tradeId/respond | Accept or decline a CPU offer (planned) |
+| POST | /api/mocks/:id/offers | List CPU trade-up offers for the pick on the clock |
+| POST | /api/mocks/:id/offers/accept | Accept one CPU offer |
 | POST | /api/mocks/:id/complete | Store grades and explanations (planned) |
 
 A stale request, such as a double click, gets 409 Conflict. The guard is a conditional write inside the database.
