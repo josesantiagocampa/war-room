@@ -17,7 +17,7 @@ chris-cole,Chris Cole,LB,University of Georgia,15,75,235,true
 cj-carr,CJ Carr,QB,University of Notre Dame,16,74,215,true
 treydez-green,Trey'Dez Green,TE,Louisiana State University,17,79,237,true
 kj-bolden,KJ Bolden,S,University of Georgia,18,72,195,true
-dante-moore,Dante Moore,QB,University of Oregon,19,75,220,true
+dante-moore,Dante Moore,QB,University of Oregon,19,75,220,false
 arch-manning,Arch Manning,QB,University of Texas,20,76,222,true
 greg-johnson,Greg Johnson,IOL,University of Minnesota,21,78,325,true
 yhonzae-pierre,Yhonzae Pierre,EDGE,University of Alabama,22,76,251,true
@@ -33,7 +33,7 @@ kade-pieper,Kade Pieper,IOL,University of Iowa,31,76,290,true
 brauntae-johnson,Brauntae Johnson,S,University of Notre Dame,32,74,200,true
 kj-duff,KJ Duff,WR,Rutgers University,33,78,225,true
 kewan-lacy,Kewan Lacy,RB,University of Mississippi,34,71,205,true
-julian-sayin,Julian Sayin,QB,Ohio State University,35,73,214,true
+julian-sayin,Julian Sayin,QB,Ohio State University,35,73,214,false
 cayden-green,Cayden Green,OT,University of Missouri,36,77,324,true
 kyngstonn-viliamu-asa,Kyngstonn Viliamu-Asa,LB,University of Notre Dame,37,75,234,true
 justin-scott,Justin Scott,DL,University of Miami,38,76,303,true
@@ -42,7 +42,7 @@ ahmad-moten-sr,Ahmad Moten Sr.,DL,University of Miami,40,75,300,true
 will-heldt,Will Heldt,EDGE,Clemson University,41,78,260,true
 carter-smith,Carter Smith,OT,Indiana University,42,77,313,true
 kingston-lopa,Kingston Lopa,S,"University of California, Berkeley",43,77,210,true
-ahmad-hardy,Ahmad Hardy,RB,University of Missouri,44,70,210,true
+ahmad-hardy,Ahmad Hardy,RB,University of Missouri,44,70,210,false
 zabien-brown,Zabien Brown,CB,University of Alabama,45,72,194,true
 reed-harris,Reed Harris,WR,Arizona State University,46,77,220,true
 sammy-brown,Sammy Brown,LB,Clemson University,47,74,235,true
@@ -62,7 +62,7 @@ samson-okunlola,Samson Okunlola,OT,University of Miami,60,78,360,true
 jelani-mcdonald,Jelani McDonald,S,University of Texas,61,74,200,true
 zereoue-williams,Zereoue Williams,OT,University of Utah,62,80,305,true
 anthonie-knapp,Anthonie Knapp,IOL,University of Notre Dame,63,77,305,true
-lanorris-sellers,LaNorris Sellers,QB,University of South Carolina,64,75,238,true
+lanorris-sellers,LaNorris Sellers,QB,University of South Carolina,64,75,238,false
 princewill-umanmielen,Princewill Umanmielen,EDGE,Louisiana State University,65,76,256,true
 damon-wilson-jr,Damon Wilson Jr.,EDGE,University of Miami,66,76,250,true
 quincy-rhodes-jr,Quincy Rhodes Jr.,EDGE,University of Arkansas,67,78,273,true
@@ -80,10 +80,10 @@ aj-holmes-jr,AJ Holmes Jr.,DL,Texas Tech University,78,75,300,true
 wyatt-young,Wyatt Young,WR,Oklahoma State University,79,72,199,true
 rasheem-biles,Rasheem Biles,LB,University of Texas,80,73,222,true
 jacarrius-peak,Jacarrius Peak,OT,University of South Carolina,81,76,305,true
-conner-weigman,Conner Weigman,QB,University of Houston,82,75,210,true
+conner-weigman,Conner Weigman,QB,University of Houston,82,75,210,false
 bear-alexander,Bear Alexander,DL,University of Oregon,83,75,316,true
 jamari-sharpe,Jamari Sharpe,CB,Indiana University,84,73,188,true
-kameryn-crawford,Kameryn Crawford,EDGE,University of Southern California,85,77,255,true
+kameryn-crawford,Kameryn Crawford,EDGE,University of Southern California,85,77,255,false
 oj-frederique-jr,OJ Frederique Jr.,CB,University of Miami,86,72,185,true
 john-henry-daley,John Henry Daley,EDGE,University of Michigan,87,77,252,true
 vicari-swain,Vicari Swain,CB,University of South Carolina,88,72,193,true
@@ -94,7 +94,7 @@ duce-robinson,Duce Robinson,WR,Florida State University,92,78,230,true
 bray-hubbard,Bray Hubbard,S,University of Alabama,93,74,217,true
 bryant-wesco-jr,Bryant Wesco Jr.,WR,Clemson University,94,74,190,true
 isaac-brown,Isaac Brown,RB,University of Louisville,95,69,190,true
-chris-peal,Chris Peal,CB,Syracuse University,96,73,200,true
+chris-peal,Chris Peal,CB,Syracuse University,96,73,200,false
 jackson-bennee,Jackson Bennee,S,University of Utah,97,74,190,true
 amare-thomas,Amare Thomas,WR,University of Houston,98,72,205,true
 brice-pollock,Brice Pollock,CB,Texas Tech University,99,72,195,true
@@ -114,7 +114,7 @@ tony-rojas,Tony Rojas,LB,Pennsylvania State University,112,74,236,true
 sam-leavitt,Sam Leavitt,QB,Louisiana State University,113,74,216,true
 evan-tengesdahl,Evan Tengesdahl,IOL,University of Cincinnati,114,75,323,true
 jayden-jackson,Jayden Jackson,DL,University of Oklahoma,115,74,306,true
-corey-myrick,Corey Myrick,S,Clemson University,116,75,200,true
+corey-myrick,Corey Myrick,S,Clemson University,116,75,200,false
 pj-williams,PJ Williams,OT,Southern Methodist University,117,77,313,true
 jalen-mayo,Jalen Mayo,CB,University of Houston,118,74,190,true
 junior-sherrill,Junior Sherrill,WR,Vanderbilt University,119,71,200,true
@@ -133,11 +133,11 @@ dj-vonnahme,DJ Vonnahme,TE,University of Iowa,131,76,241,false
 niki-prongos,Niki Prongos,OT,Stanford University,132,79,315,true
 keon-sabb,Keon Sabb,S,University of Alabama,133,73,208,true
 john-nestor,John Nestor,CB,University of Minnesota,134,73,210,true
-faletau-satuala,Faletau Satuala,S,Brigham Young University,135,76,215,true
+faletau-satuala,Faletau Satuala,S,Brigham Young University,135,76,215,false
 hollywood-smothers,Hollywood Smothers,RB,University of Texas,136,71,196,true
 christian-alliegro,Christian Alliegro,LB,Ohio State University,137,76,245,true
 wayshawn-parker,Wayshawn Parker,RB,University of Utah,138,70,205,true
-tj-moore,TJ Moore,WR,Clemson University,139,75,205,true
+tj-moore,TJ Moore,WR,Clemson University,139,75,205,false
 peter-clarke,Peter Clarke,TE,Temple University,140,78,265,true
 earnest-greene-iii,Earnest Greene III,OT,University of Georgia,141,76,320,true
 coleton-price,Coleton Price,IOL,University of Kentucky,142,75,308,true
@@ -145,34 +145,34 @@ francis-brewu,Francis Brewu,DL,University of Notre Dame,143,73,285,true
 kayin-lee,Kayin Lee,CB,University of Tennessee,144,71,191,true
 zeke-berry,Zeke Berry,CB,University of Michigan,145,71,188,true
 mateen-ibirogba,Mateen Ibirogba,DL,Texas Tech University,146,76,300,false
-ian-moore,Ian Moore,IOL,Ohio State University,147,78,315,true
+ian-moore,Ian Moore,IOL,Ohio State University,147,78,315,false
 griffin-wilde,Griffin Wilde,WR,Northwestern University,148,74,200,true
-wendell-gregory,Wendell Gregory,EDGE,Kansas State University,149,75,265,true
+wendell-gregory,Wendell Gregory,EDGE,Kansas State University,149,75,265,false
 cooper-barkate,Cooper Barkate,WR,University of Miami,150,73,195,true
-taylor-wein,Taylor Wein,EDGE,University of Oklahoma,151,76,265,true
+taylor-wein,Taylor Wein,EDGE,University of Oklahoma,151,76,265,false
 ian-strong,Ian Strong,WR,"University of California, Berkeley",152,76,210,false
 brandon-baker,Brandon Baker,OT,University of Texas,153,76,305,true
 peyton-bowen,Peyton Bowen,S,University of Oklahoma,154,72,204,true
-adam-trick,Adam Trick,EDGE,Texas Tech University,155,76,250,true
+adam-trick,Adam Trick,EDGE,Texas Tech University,155,76,250,false
 josh-hoover,Josh Hoover,QB,Indiana University,156,74,200,false
-xavier-atkins,Xavier Atkins,LB,Auburn University,157,72,210,true
+xavier-atkins,Xavier Atkins,LB,Auburn University,157,72,210,false
 jermaine-mathews-jr,Jermaine Mathews Jr.,CB,Ohio State University,158,71,195,true
-drayk-bowen,Drayk Bowen,LB,University of Notre Dame,159,74,234,true
+drayk-bowen,Drayk Bowen,LB,University of Notre Dame,159,74,234,false
 nyck-harbor,Nyck Harbor,WR,University of South Carolina,160,77,239,true
 evan-stewart,Evan Stewart,WR,University of Oregon,161,72,175,false
 miqui-humphrey-grace,Mi'Qui. Humphrey-Grace,EDGE,University of Kentucky,162,76,271,true
 xavier-chaplin,Xavier Chaplin,OT,Florida State University,163,79,338,false
-dashawn-spears,Dashawn Spears,S,Louisiana State University,164,75,209,true
-benjamin-brahmer,Benjamin Brahmer,TE,Pennsylvania State University,165,79,250,true
+dashawn-spears,Dashawn Spears,S,Louisiana State University,164,75,209,false
+benjamin-brahmer,Benjamin Brahmer,TE,Pennsylvania State University,165,79,250,false
 amare-ferrell,Amare Ferrell,S,Indiana University,166,74,205,true
-christian-gray,Christian Gray,CB,University of Notre Dame,167,72,196,true
-cj-fite,CJ Fite,DL,Arizona State University,168,74,310,true
-devin-mccuin,Devin McCuin,WR,Ohio State University,169,72,195,true
-marcus-neal-jr,Marcus Neal Jr.,S,Pennsylvania State University,170,73,218,true
-blake-frazier,Blake Frazier,OT,University of Michigan,171,78,295,true
-elijah-green,Elijah Green,CB,University of Tulsa,172,74,195,true
+christian-gray,Christian Gray,CB,University of Notre Dame,167,72,196,false
+cj-fite,CJ Fite,DL,Arizona State University,168,74,310,false
+devin-mccuin,Devin McCuin,WR,Ohio State University,169,72,195,false
+marcus-neal-jr,Marcus Neal Jr.,S,Pennsylvania State University,170,73,218,false
+blake-frazier,Blake Frazier,OT,University of Michigan,171,78,295,false
+elijah-green,Elijah Green,CB,University of Tulsa,172,74,195,false
 raylen-wilson,Raylen Wilson,LB,University of Georgia,173,73,235,true
 eli-bowen,Eli Bowen,CB,University of Oklahoma,174,69,185,true
 mike-matthews,Mike Matthews,WR,University of Tennessee,175,73,200,true
-eric-singleton-jr,Eric Singleton Jr.,WR,University of Florida,176,70,182,true
-desmeal-leigh,Desmeal Leigh,OT,Youngstown State University,177,79,325,true
+eric-singleton-jr,Eric Singleton Jr.,WR,University of Florida,176,70,182,false
+desmeal-leigh,Desmeal Leigh,OT,Youngstown State University,177,79,325,false
