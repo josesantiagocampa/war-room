@@ -20,6 +20,19 @@ export const tradeSchema = z.object({
 
 export type TradeBody = z.infer<typeof tradeSchema>;
 
+// What the browser sends to accept a CPU offer (D49). The picks are the ones it was shown, so an
+// offer that has changed since is refused instead of accepted unseen.
+export const acceptOfferSchema = tradeSchema.pick({ overall: true, cpuTeamId: true, cpuSends: true });
+
+export type AcceptOfferBody = z.infer<typeof acceptOfferSchema>;
+
+// The server's own offer that matches what was accepted, or undefined. Only the server's copy is
+// used afterwards, so nothing from the browser decides which picks move.
+export function findOffer<T extends TradeOffer>(offers: T[], body: AcceptOfferBody): T | undefined {
+  const key = (overalls: number[]) => [...overalls].sort((a, b) => a - b).join(",");
+  return offers.find((offer) => offer.cpuTeamId === body.cpuTeamId && key(offer.cpuSends) === key(body.cpuSends));
+}
+
 // The board after an accepted trade: the traded rows change owner, everything else is returned as it is.
 // `<T extends PickRow>` is a generic: whatever extra fields the rows have (such as `round`) are kept.
 export function applyTrade<T extends PickRow>(picks: T[], offer: TradeOffer): T[] {

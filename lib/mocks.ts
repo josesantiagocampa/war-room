@@ -7,9 +7,10 @@ import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
 import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
-import { applyTrade, tradeRejectionToError, type TradeBody } from "@/lib/mock-trade";
+import { applyTrade, findOffer, tradeRejectionToError, type AcceptOfferBody, type TradeBody } from "@/lib/mock-trade";
 import { getProspects } from "@/lib/prospects";
-import { evaluateTrade } from "@/lib/trades/trades";
+import { cpuOffers, type CpuOffer } from "@/lib/trades/offers";
+import { evaluateTrade, type TradeOffer } from "@/lib/trades/trades";
 
 // What the user sends (D38). The seed, dates and picks are the server's job, not the user's.
 export const createMockSchema = z.object({
@@ -213,10 +214,9 @@ export type ProposeTradeResult =
     }
   | { ok: false; error: PickFailure };
 
-// Judges a trade offer and, if the CPU team accepts, moves the picks (D46). If you trade away the
-// pick on the clock, the CPU picks that follow are saved in the same transaction (D42).
-export async function proposeTrade(mockId: string, input: TradeBody): Promise<ProposeTradeResult> {
-  const mock = await prisma.mock.findUnique({
+// What both kinds of trade need to know about a mock.
+function findMockForTrade(mockId: string) {
+  return prisma.mock.findUnique({
     where: { id: mockId },
     select: {
       seed: true,
@@ -225,26 +225,53 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
       mockPicks: { select: { overall: true, round: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
     },
   });
-  if (!mock) return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no mock with that id" } };
+}
 
-  // Trades are made while you are on the clock, so the same stale check as a pick applies.
+// The type of one found mock, worked out from the query above: `ReturnType` is the promise it
+// returns, `Awaited` unwraps the promise, and `NonNullable` removes the "not found" null.
+type TradeMock = NonNullable<Awaited<ReturnType<typeof findMockForTrade>>>;
+type BoardRow = TradeMock["mockPicks"][number];
+
+const noMock: PickFailure = { status: 404, code: "NOT_FOUND", message: "no mock with that id" };
+
+// Trades are made while you are on the clock, so the same stale check as a pick applies.
+function userPickOnClock(
+  mock: TradeMock,
+  overall: number,
+): { ok: true; current: BoardRow } | { ok: false; error: PickFailure } {
   const current = mock.mockPicks.find((pick) => pick.prospectId === null);
-  if (!current || current.overall !== input.overall) return { ok: false, error: rejectionToError("wrong_turn") };
+  if (!current || current.overall !== overall) return { ok: false, error: rejectionToError("wrong_turn") };
   if (!mock.userTeams.includes(current.teamId)) return { ok: false, error: rejectionToError("not_your_team") };
+  return { ok: true, current };
+}
 
-  const cpuTeam = await prisma.team.findUnique({ where: { id: input.cpuTeamId }, select: { persona: true } });
-  if (!cpuTeam) {
-    return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no team with that id", field: "cpuTeamId" } };
-  }
-
-  const result = evaluateTrade(mock.mockPicks, mock.userTeams, cpuTeam.persona, input);
-  if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
-  const { accepted, cpuReceives, cpuGives } = result;
+// Saves a judged offer: the `Trade` row and, if accepted, the moved picks and the CPU picks that
+// follow, all in one transaction (D42). Returns every row of the mock, or null if another request
+// got there first. Used for your offers (D46) and for CPU offers (D49).
+async function saveTrade({
+  mockId,
+  mock,
+  current,
+  offer,
+  accepted,
+  cpuReceives,
+  cpuGives,
+}: {
+  mockId: string;
+  mock: TradeMock;
+  current: BoardRow;
+  offer: TradeOffer;
+  accepted: boolean;
+  cpuReceives: number;
+  cpuGives: number;
+}): Promise<BoardRow[] | null> {
+  // Named one by one, so extra fields on `offer` (such as `overall`) are never written to the database.
+  const { userTeamId, cpuTeamId, userSends, cpuSends } = offer;
 
   let picks = mock.mockPicks;
   let fresh: DraftPick[] = [];
   if (accepted) {
-    picks = applyTrade(mock.mockPicks, input);
+    picks = applyTrade(mock.mockPicks, offer);
     const { teams, prospects } = await loadDraftData();
     const saved = toDraftPicks(picks);
     // `advance` adds nothing if you still hold the pick on the clock.
@@ -268,8 +295,8 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
 
         if (accepted) {
           const moves = [
-            ...input.userSends.map((overall) => ({ overall, from: input.userTeamId, to: input.cpuTeamId })),
-            ...input.cpuSends.map((overall) => ({ overall, from: input.cpuTeamId, to: input.userTeamId })),
+            ...userSends.map((overall) => ({ overall, from: userTeamId, to: cpuTeamId })),
+            ...cpuSends.map((overall) => ({ overall, from: cpuTeamId, to: userTeamId })),
           ];
           for (const { overall, from, to } of moves) {
             const { count } = await tx.mockPick.updateMany({
@@ -291,10 +318,10 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
           data: {
             mockId,
             atOverall: current.overall,
-            userTeamId: input.userTeamId,
-            cpuTeamId: input.cpuTeamId,
-            userSends: input.userSends,
-            cpuSends: input.cpuSends,
+            userTeamId,
+            cpuTeamId,
+            userSends,
+            cpuSends,
             cpuReceives,
             cpuGives,
             accepted,
@@ -304,9 +331,41 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
       { timeout: 15_000 },
     );
   } catch (error) {
-    if (error instanceof AdvanceRaceError) return { ok: false, error: rejectionToError("wrong_turn") };
+    if (error instanceof AdvanceRaceError) return null;
     throw error;
   }
+
+  const filled = new Map(fresh.map((pick) => [pick.overall, pick.prospectId]));
+  return picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId }));
+}
+
+// Judges your trade offer and, if the CPU team accepts, moves the picks (D46).
+export async function proposeTrade(mockId: string, input: TradeBody): Promise<ProposeTradeResult> {
+  const mock = await findMockForTrade(mockId);
+  if (!mock) return { ok: false, error: noMock };
+
+  const turn = userPickOnClock(mock, input.overall);
+  if (!turn.ok) return turn;
+
+  const cpuTeam = await prisma.team.findUnique({ where: { id: input.cpuTeamId }, select: { persona: true } });
+  if (!cpuTeam) {
+    return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no team with that id", field: "cpuTeamId" } };
+  }
+
+  const result = evaluateTrade(mock.mockPicks, mock.userTeams, cpuTeam.persona, input);
+  if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
+  const { accepted, cpuReceives, cpuGives } = result;
+
+  const picks = await saveTrade({
+    mockId,
+    mock,
+    current: turn.current,
+    offer: input,
+    accepted,
+    cpuReceives,
+    cpuGives,
+  });
+  if (!picks) return { ok: false, error: rejectionToError("wrong_turn") };
 
   // After the transaction on purpose: a slow model must not hold the row lock. The trade is saved
   // by now, which is why nothing below may throw (D48).
@@ -319,15 +378,56 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     cpuGives,
   });
 
-  const filled = new Map(fresh.map((pick) => [pick.overall, pick.prospectId]));
+  return { ok: true, accepted, cpuReceives, cpuGives, gmMessage, picks };
+}
+
+// The CPU offers for the pick you are on the clock with, worked out on each request (D49).
+// `overall` says which pick they are for; the list is empty when nobody calls or it is not your turn.
+export async function getOffers(
+  mockId: string,
+): Promise<{ ok: true; overall: number | null; offers: CpuOffer[] } | { ok: false; error: PickFailure }> {
+  const mock = await findMockForTrade(mockId);
+  if (!mock) return { ok: false, error: noMock };
+
+  const { teams, prospects } = await loadDraftData();
+  const current = mock.mockPicks.find((pick) => pick.prospectId === null);
   return {
     ok: true,
-    accepted,
-    cpuReceives,
-    cpuGives,
-    gmMessage,
-    picks: picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId })),
+    overall: current?.overall ?? null,
+    offers: cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects),
   };
+}
+
+// Accepts a CPU offer. It is not judged by `evaluateTrade`: the offer is the CPU team's own, and the
+// server works it out again rather than trusting the request (D49).
+export async function acceptOffer(
+  mockId: string,
+  input: AcceptOfferBody,
+): Promise<{ ok: true; picks: BoardRow[] } | { ok: false; error: PickFailure }> {
+  const mock = await findMockForTrade(mockId);
+  if (!mock) return { ok: false, error: noMock };
+
+  const turn = userPickOnClock(mock, input.overall);
+  if (!turn.ok) return turn;
+
+  const { teams, prospects } = await loadDraftData();
+  const offer = findOffer(cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects), input);
+  if (!offer) {
+    return { ok: false, error: { status: 409, code: "CONFLICT", message: "that offer is no longer on the table" } };
+  }
+
+  const picks = await saveTrade({
+    mockId,
+    mock,
+    current: turn.current,
+    offer,
+    accepted: true,
+    cpuReceives: offer.cpuReceives,
+    cpuGives: offer.cpuGives,
+  });
+  if (!picks) return { ok: false, error: rejectionToError("wrong_turn") };
+
+  return { ok: true, picks };
 }
 
 // Grades for a finished draft, worked out on each view and not saved (D47). Null while any pick is empty.
