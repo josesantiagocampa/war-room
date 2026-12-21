@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D46. User-proposed trades
+*2026-12-21*
+- **Decision:** `POST /api/mocks/:id/trades` takes the pick on the clock, both teams and the picks each sends. It runs only while the user is on the clock. Every legal offer is saved in a `Trade` table, accepted or declined. An accepted trade changes `teamId` on the picks, and if the user traded away the current pick, the CPU picks run in the same transaction. The board offers this in a shadcn `Dialog` that shows each pick value and both totals.
+- **Alternatives:** An inline panel on the board. Showing only the verdict. Saving accepted trades only.
+- **Why:** Visible values explain why an offer passes or fails, and declined offers help tune tolerances later. The transaction locks the current pick and matches the owner on every write, so a pick and a trade sent at once cannot leave a CPU team on the clock.
+- **Known gap:** The simultaneous-request paths have no automated test.
+- **Revisit if:** Counter offers or CPU offers need offer statuses beyond accepted or declined.
+
 ### D45. Trade verdict: chart value and persona tolerance
 *2026-12-21*
 - **Decision:** A CPU team accepts an offer if the chart value it receives is at least its tolerance times the value it gives up: 95% for trade-happy GMs, 100% for best-available and needs-driven. Each side sends 1 to 3 unused picks from the current mock. Whoever receives the best pick in a trade must send at least 2 picks. The chart is the 2022 Rich Hill Draft Value Chart, picks 1 to 101. Team needs do not affect the verdict. No future-year picks or counter offers yet.

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ApiError } from "@/lib/api/errors";
+import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
 export type BoardPick = { overall: number; round: number; teamId: string; prospectId: string | null };
@@ -116,6 +117,17 @@ export default function DraftBoard({
             <h2 className="mb-2 font-semibold">
               You are on the clock: pick {onClock.overall} ({onClock.teamId})
             </h2>
+            <div className="mb-2">
+              {/* A trade replaces every row, because picks change owner as well as player. */}
+              <TradeDialog
+                mockId={mockId}
+                picks={picks}
+                userTeams={userTeams}
+                onClock={onClock}
+                onTraded={setPicks}
+                onStale={reload}
+              />
+            </div>
             <ul className="max-h-[70vh] overflow-y-auto text-sm">
               {available.map((prospect) => (
                 <li key={prospect.id} className="flex items-center justify-between gap-2 py-0.5">

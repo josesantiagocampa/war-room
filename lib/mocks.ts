@@ -5,7 +5,9 @@ import { prisma } from "@/lib/db";
 import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
+import { applyTrade, tradeRejectionToError, type TradeBody } from "@/lib/mock-trade";
 import { getProspects } from "@/lib/prospects";
+import { evaluateTrade } from "@/lib/trades/trades";
 
 // What the user sends (D38). The seed, dates and picks are the server's job, not the user's.
 export const createMockSchema = z.object({
@@ -104,6 +106,21 @@ export function prospectRejection(prospect: { active: boolean } | null): PickFai
 // Prisma roll back the picks this request already wrote; the `catch` below turns it into a 409.
 class AdvanceRaceError extends Error {}
 
+// The reference data `advance` needs: who is left to pick, and what each team wants.
+async function loadDraftData() {
+  const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getProspects()]);
+  const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
+  return { teams, prospects };
+}
+
+// The filled rows in the shape `advance` expects. Checking `=== null` inside the ternary lets
+// TypeScript narrow `prospectId` from `string | null` to `string` in the other branch.
+function toDraftPicks(rows: { overall: number; teamId: string; prospectId: string | null }[]): DraftPick[] {
+  return rows.flatMap((pick) =>
+    pick.prospectId === null ? [] : [{ overall: pick.overall, prospectId: pick.prospectId, team: pick.teamId }],
+  );
+}
+
 // Saves the user's pick and the CPU picks that follow it in ONE transaction (D42): every pick is
 // saved or none is, so a failure can never leave a CPU team on the clock. Two guards, because two
 // requests can pass the first one at the same time: `checkPick` is the early, readable check; the
@@ -128,16 +145,11 @@ export async function makePick(mockId: string, input: PickBody): Promise<MakePic
   const problem = prospectRejection(prospect);
   if (problem) return { ok: false, error: problem };
 
-  const [teamRows, prospects] = await Promise.all([prisma.team.findMany(), getProspects()]);
-  const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
+  const { teams, prospects } = await loadDraftData();
 
-  // The mock's own rows are the truth for who owns each pick (trades will change `teamId` later).
+  // The mock's own rows are the truth for who owns each pick, because trades change `teamId`.
   const owner = mock.mockPicks.map((pick) => pick.teamId);
-  // The saved picks in the shape `advance` expects. Checking `=== null` inside the ternary lets
-  // TypeScript narrow `prospectId` from `string | null` to `string` in the other branch.
-  const saved: DraftPick[] = mock.mockPicks.flatMap((pick) =>
-    pick.prospectId === null ? [] : [{ overall: pick.overall, prospectId: pick.prospectId, team: pick.teamId }],
-  );
+  const saved = toDraftPicks(mock.mockPicks);
   // The user's pick goes on the end of the saved picks, so `advance` carries on from the pick after it.
   const userPick: DraftPick = { overall: input.overall, prospectId: input.prospectId, team: owner[input.overall - 1] };
 
@@ -154,15 +166,23 @@ export async function makePick(mockId: string, input: PickBody): Promise<MakePic
     await prisma.$transaction(
       async (tx) => {
         for (const pick of fresh) {
-          // The row changes only if it is still empty. `updateMany` does not error when nothing
-          // matches; it reports how many rows it changed.
+          // The row changes only if it is still empty and still owned by the same team.
+          // `updateMany` does not error when nothing matches; it reports how many rows it changed.
           const { count } = await tx.mockPick.updateMany({
-            where: { mockId, overall: pick.overall, prospectId: null },
+            where: { mockId, overall: pick.overall, teamId: pick.team, prospectId: null },
             data: { prospectId: pick.prospectId },
           });
           // 0 rows: another request filled this pick after we read the board. Same answer as a stale pick.
           if (count === 0) throw new AdvanceRaceError();
         }
+        // A trade from another tab may have moved the pick the CPU run stopped at. If the next
+        // empty pick is not yours, saving now would leave a CPU team on the clock.
+        const next = await tx.mockPick.findFirst({
+          where: { mockId, prospectId: null },
+          orderBy: { overall: "asc" },
+          select: { teamId: true },
+        });
+        if (next && !mock.userTeams.includes(next.teamId)) throw new AdvanceRaceError();
       },
       { timeout: 15_000 },
     );
@@ -176,6 +196,122 @@ export async function makePick(mockId: string, input: PickBody): Promise<MakePic
   // away or yours was the last one. That needs no special case (D42): the board merges `picks` into its rows,
   // then the first empty row says whose turn it is (`userTeams` has its `teamId`), and no empty row means finished.
   return { ok: true, picks: fresh.map(({ overall, prospectId }) => ({ overall, prospectId })) };
+}
+
+export type ProposeTradeResult =
+  | {
+      ok: true;
+      accepted: boolean;
+      cpuReceives: number;
+      cpuGives: number;
+      // Every row of the mock, so the board can simply replace what it has.
+      picks: { overall: number; round: number; teamId: string; prospectId: string | null }[];
+    }
+  | { ok: false; error: PickFailure };
+
+// Judges a trade offer and, if the CPU team accepts, moves the picks (D46). If you trade away the
+// pick on the clock, the CPU picks that follow are saved in the same transaction (D42).
+export async function proposeTrade(mockId: string, input: TradeBody): Promise<ProposeTradeResult> {
+  const mock = await prisma.mock.findUnique({
+    where: { id: mockId },
+    select: {
+      seed: true,
+      temp: true,
+      userTeams: true,
+      mockPicks: { select: { overall: true, round: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
+    },
+  });
+  if (!mock) return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no mock with that id" } };
+
+  // Trades are made while you are on the clock, so the same stale check as a pick applies.
+  const current = mock.mockPicks.find((pick) => pick.prospectId === null);
+  if (!current || current.overall !== input.overall) return { ok: false, error: rejectionToError("wrong_turn") };
+  if (!mock.userTeams.includes(current.teamId)) return { ok: false, error: rejectionToError("not_your_team") };
+
+  const cpuTeam = await prisma.team.findUnique({ where: { id: input.cpuTeamId }, select: { persona: true } });
+  if (!cpuTeam) {
+    return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no team with that id", field: "cpuTeamId" } };
+  }
+
+  const result = evaluateTrade(mock.mockPicks, mock.userTeams, cpuTeam.persona, input);
+  if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
+  const { accepted, cpuReceives, cpuGives } = result;
+
+  let picks = mock.mockPicks;
+  let fresh: DraftPick[] = [];
+  if (accepted) {
+    picks = applyTrade(mock.mockPicks, input);
+    const { teams, prospects } = await loadDraftData();
+    const saved = toDraftPicks(picks);
+    // `advance` adds nothing if you still hold the pick on the clock.
+    const draft = advance(saved, prospects, teams, picks.map((pick) => pick.teamId), mock.userTeams, mock.seed, {
+      ...DEFAULT_PICK_SETTINGS,
+      temperature: mock.temp,
+    });
+    fresh = draft.slice(saved.length);
+  }
+
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        // Writes the current row without changing it. That locks it until the transaction ends, so a
+        // pick made at the same moment has to wait, and fails if it is already filled.
+        const lock = await tx.mockPick.updateMany({
+          where: { mockId, overall: current.overall, teamId: current.teamId, prospectId: null },
+          data: { prospectId: null },
+        });
+        if (lock.count === 0) throw new AdvanceRaceError();
+
+        if (accepted) {
+          const moves = [
+            ...input.userSends.map((overall) => ({ overall, from: input.userTeamId, to: input.cpuTeamId })),
+            ...input.cpuSends.map((overall) => ({ overall, from: input.cpuTeamId, to: input.userTeamId })),
+          ];
+          for (const { overall, from, to } of moves) {
+            const { count } = await tx.mockPick.updateMany({
+              where: { mockId, overall, teamId: from, prospectId: null },
+              data: { teamId: to },
+            });
+            if (count === 0) throw new AdvanceRaceError();
+          }
+          for (const pick of fresh) {
+            const { count } = await tx.mockPick.updateMany({
+              where: { mockId, overall: pick.overall, teamId: pick.team, prospectId: null },
+              data: { prospectId: pick.prospectId },
+            });
+            if (count === 0) throw new AdvanceRaceError();
+          }
+        }
+
+        await tx.trade.create({
+          data: {
+            mockId,
+            atOverall: current.overall,
+            userTeamId: input.userTeamId,
+            cpuTeamId: input.cpuTeamId,
+            userSends: input.userSends,
+            cpuSends: input.cpuSends,
+            cpuReceives,
+            cpuGives,
+            accepted,
+          },
+        });
+      },
+      { timeout: 15_000 },
+    );
+  } catch (error) {
+    if (error instanceof AdvanceRaceError) return { ok: false, error: rejectionToError("wrong_turn") };
+    throw error;
+  }
+
+  const filled = new Map(fresh.map((pick) => [pick.overall, pick.prospectId]));
+  return {
+    ok: true,
+    accepted,
+    cpuReceives,
+    cpuGives,
+    picks: picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId })),
+  };
 }
 
 // The mock and its picks in draft order, or null if the id does not exist. `select` lists the

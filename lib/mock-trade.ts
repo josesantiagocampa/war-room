@@ -1,0 +1,52 @@
+import { z } from "zod";
+import type { ErrorCode } from "@/lib/api/errors";
+import type { PickRow } from "@/lib/mock-pick";
+import { MAX_PICKS_PER_SIDE, type TradeOffer, type TradeRejection } from "@/lib/trades/trades";
+
+const side = z
+  .array(z.int("picks must be whole numbers").min(1, "no such pick").max(101, "no such pick"))
+  .min(1, "each side needs at least 1 pick")
+  .max(MAX_PICKS_PER_SIDE, `each side can send at most ${MAX_PICKS_PER_SIDE} picks`);
+
+// What the browser sends (D46). `overall` is the pick it believes is on the clock, so a stale page
+// gets a 409, the same way as with a pick (D40).
+export const tradeSchema = z.object({
+  overall: z.int("overall must be a whole number").min(1, "overall must be 1 or more"),
+  userTeamId: z.string("userTeamId must be text").min(1, "userTeamId can not be empty"),
+  cpuTeamId: z.string("cpuTeamId must be text").min(1, "cpuTeamId can not be empty"),
+  userSends: side,
+  cpuSends: side,
+});
+
+export type TradeBody = z.infer<typeof tradeSchema>;
+
+// The board after an accepted trade: the traded rows change owner, everything else is returned as it is.
+// `<T extends PickRow>` is a generic: whatever extra fields the rows have (such as `round`) are kept.
+export function applyTrade<T extends PickRow>(picks: T[], offer: TradeOffer): T[] {
+  return picks.map((pick) => {
+    if (offer.userSends.includes(pick.overall)) return { ...pick, teamId: offer.cpuTeamId };
+    if (offer.cpuSends.includes(pick.overall)) return { ...pick, teamId: offer.userTeamId };
+    return pick;
+  });
+}
+
+type TradeError = { status: number; code: ErrorCode; message: string; field?: string };
+
+// An offer that breaks a rule is 400. One that no longer matches the board is 409. A legal offer
+// the CPU team turns down is not an error at all, so it is not in this list.
+export function tradeRejectionToError(reason: TradeRejection): TradeError {
+  switch (reason) {
+    case "bad_size":
+      return { status: 400, code: "BAD_BODY", message: `each side needs 1 to ${MAX_PICKS_PER_SIDE} picks` };
+    case "duplicate_pick":
+      return { status: 400, code: "BAD_BODY", message: "a pick can only appear once in an offer" };
+    case "needs_more_picks":
+      return { status: 400, code: "BAD_BODY", message: "whoever gets the best pick has to send at least 2 picks" };
+    case "not_your_team":
+      return { status: 400, code: "BAD_BODY", message: "that is not one of your teams", field: "userTeamId" };
+    case "not_a_cpu_team":
+      return { status: 400, code: "BAD_BODY", message: "you can not trade with your own team", field: "cpuTeamId" };
+    case "pick_unavailable":
+      return { status: 409, code: "CONFLICT", message: "one of those picks is no longer available, reload the board" };
+  }
+}

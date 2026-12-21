@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working. Trades are in progress. AI messages, grades, share pages and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose. AI messages, grades, share pages and sign-in are planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -57,7 +57,8 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (101 picks). |
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created. `teamId` changes on a trade. |
-| Trade, Grade, AiCall (planned) | | Offers and verdicts, stored grades, and a log of model calls. |
+| Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer. |
+| Grade, AiCall (planned) | | Stored grades and a log of model calls. |
 
 **Rows per pick instead of a JSON blob:** questions like "how often is a QB taken first?" are one SQL query, and a trade updates single rows.
 
@@ -94,7 +95,7 @@ Code computes each team's score from value captured, needs filled and trade surp
 | POST | /api/mocks | Create a mock |
 | GET | /api/mocks/:id | Read a mock and its picks |
 | POST | /api/mocks/:id/pick | Make the user's pick and run the CPU picks |
-| POST | /api/mocks/:id/trades | Propose a trade (in progress) |
+| POST | /api/mocks/:id/trades | Propose a trade |
 | POST | /api/mocks/:id/trades/:tradeId/respond | Accept or decline a CPU offer (planned) |
 | POST | /api/mocks/:id/complete | Compute and store grades (planned) |
 

@@ -1,0 +1,175 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import type { ApiError } from "@/lib/api/errors";
+import { MAX_PICKS_PER_SIDE, pickValue } from "@/lib/trades/trades";
+import type { BoardPick } from "./draft-board";
+
+// What POST /trades sends back for a legal offer.
+type TradeAnswer = { accepted: boolean; picks: BoardPick[] };
+
+const total = (overalls: number[]) => overalls.reduce((sum, overall) => sum + pickValue(overall), 0);
+
+export default function TradeDialog({
+  mockId,
+  picks,
+  userTeams,
+  onClock,
+  onTraded,
+  onStale,
+}: {
+  mockId: string;
+  picks: BoardPick[];
+  userTeams: string[];
+  onClock: BoardPick;
+  onTraded: (picks: BoardPick[]) => void;
+  onStale: () => Promise<void>;
+}) {
+  // Only what you have chosen is state. The pick lists and totals are worked out from it on each render.
+  const [userTeamId, setUserTeamId] = useState(onClock.teamId);
+  const [cpuTeamId, setCpuTeamId] = useState("");
+  const [userSends, setUserSends] = useState<number[]>([]);
+  const [cpuSends, setCpuSends] = useState<number[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const unused = picks.filter((pick) => pick.prospectId === null);
+  const cpuTeams = [...new Set(unused.map((pick) => pick.teamId))].filter((id) => !userTeams.includes(id)).sort();
+  const picksOf = (teamId: string) => unused.filter((pick) => pick.teamId === teamId);
+
+  function reset() {
+    setUserTeamId(onClock.teamId);
+    setCpuTeamId("");
+    setUserSends([]);
+    setCpuSends([]);
+    setMessage(null);
+  }
+
+  async function send() {
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/mocks/${mockId}/trades`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ overall: onClock.overall, userTeamId, cpuTeamId, userSends, cpuSends }),
+      });
+      if (response.ok) {
+        const answer = (await response.json()) as TradeAnswer;
+        if (answer.accepted) {
+          onTraded(answer.picks);
+          // The traded picks changed hands, so the ticked boxes no longer mean anything.
+          setUserSends([]);
+          setCpuSends([]);
+          setMessage(`${cpuTeamId} accepted the trade.`);
+        } else {
+          setMessage(`${cpuTeamId} declined the offer.`);
+        }
+      } else {
+        const failure = (await response.json()) as ApiError;
+        setMessage(failure.error.message);
+        if (response.status === 409) await onStale();
+      }
+    } catch {
+      setMessage("could not reach the server, please try again");
+    }
+    setSubmitting(false);
+  }
+
+  // One side of the offer: a checkbox per pick, with its chart value and the side's total.
+  function side(title: string, owned: BoardPick[], chosen: number[], setChosen: (next: number[]) => void) {
+    return (
+      <div>
+        <h3 className="font-semibold">{title}</h3>
+        <ul className="max-h-56 overflow-y-auto">
+          {owned.map((pick) => {
+            const checked = chosen.includes(pick.overall);
+            return (
+              <li key={pick.overall}>
+                <label className="flex items-center gap-2 py-0.5">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && chosen.length >= MAX_PICKS_PER_SIDE}
+                    onChange={() => {
+                      setMessage(null);
+                      setChosen(checked ? chosen.filter((o) => o !== pick.overall) : [...chosen, pick.overall]);
+                    }}
+                  />
+                  Pick {pick.overall} (round {pick.round}): {pickValue(pick.overall)}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-1 font-semibold">Total: {total(chosen).toFixed(1)}</p>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog onOpenChange={(open) => open && reset()}>
+      <DialogTrigger render={<Button variant="outline" size="sm" />}>Propose trade</DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogTitle>Propose a trade</DialogTitle>
+        <DialogDescription>
+          Choose up to {MAX_PICKS_PER_SIDE} picks a side. Whoever gets the best pick has to send at least 2.
+        </DialogDescription>
+
+        <div className="flex flex-wrap gap-4">
+          {userTeams.length > 1 && (
+            <label>
+              Your team{" "}
+              <select
+                className="rounded border bg-background px-1"
+                value={userTeamId}
+                onChange={(event) => {
+                  setUserTeamId(event.target.value);
+                  setUserSends([]);
+                  setMessage(null);
+                }}
+              >
+                {userTeams.map((id) => (
+                  <option key={id}>{id}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Trade with{" "}
+            <select
+              className="rounded border bg-background px-1"
+              value={cpuTeamId}
+              onChange={(event) => {
+                setCpuTeamId(event.target.value);
+                setCpuSends([]);
+                setMessage(null);
+              }}
+            >
+              <option value="">choose a team</option>
+              {cpuTeams.map((id) => (
+                <option key={id}>{id}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {side(`${userTeamId} sends`, picksOf(userTeamId), userSends, setUserSends)}
+          {cpuTeamId ? (
+            side(`${cpuTeamId} sends`, picksOf(cpuTeamId), cpuSends, setCpuSends)
+          ) : (
+            <p className="text-muted-foreground">Choose a team to see its picks.</p>
+          )}
+        </div>
+
+        <Button onClick={send} disabled={submitting || userSends.length === 0 || cpuSends.length === 0}>
+          {submitting ? "Sending..." : "Send offer"}
+        </Button>
+        {message && <p role="status">{message}</p>}
+      </DialogContent>
+    </Dialog>
+  );
+}
