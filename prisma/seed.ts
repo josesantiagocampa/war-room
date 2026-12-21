@@ -1,6 +1,7 @@
 // Loads data/*.csv into the database. The CSVs are the source of truth:
 // edit a CSV, re-run `npx prisma db seed`, and the database follows. Safe to run repeatedly
-// (upserts) and it never deletes, so old mocks keep their rows (D28).
+// (upserts). Teams and prospects are never deleted, so old mocks keep their rows (D28); draft
+// slots that left the CSV are deleted (D50).
 import { readFileSync } from "node:fs";
 import { parse } from "csv-parse/sync";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -152,6 +153,9 @@ async function main() {
           create: { overall: s.overall, ...data },
         });
       }
+      // The order changes until the draft, and a slot left behind would still be drafted. Nothing
+      // points at a slot, because each mock copies its own picks (D50).
+      await tx.draftSlot.deleteMany({ where: { overall: { notIn: slots.map((s) => s.overall) } } });
     },
     { timeout: 120_000 },
   );

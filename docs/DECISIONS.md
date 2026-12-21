@@ -13,6 +13,13 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D50. Draft order updates replace the old one
+*2026-12-21*
+- **Decision:** `data/draft-order.csv` holds the current 2027 order for rounds 1-3 (100 picks) with the date it was taken. A new order replaces the whole file, and the seed deletes draft slots that are no longer in it.
+- **Alternatives:** Keeping the old 101st slot, which would give a team a fourth-round pick in a three-round draft. Deleting it by hand after each change.
+- **Why:** The order will keep changing until the draft. Each mock copies its picks when it is created, so old mocks are unaffected.
+- **Revisit if:** Rounds 4-7 are added for trades.
+
 ### D49. CPU trade-up offers
 *2026-12-21*
 - **Decision:** While the user is on the clock, up to 3 CPU teams offer to move up, one offer each. A player is within reach of a pick if the chart value of the player's board rank is at least 80% of the pick's value. A team calls when, at a position it still needs, the best available player is within reach of the current pick, is ranked before the team's next pick, and no other player there ranked at or after that next pick is within reach of it. It offers its cheapest 2 or 3 later picks worth 100% to 150% of the user's pick. Code chooses the offers with no randomness. One model call words all the messages, which name no player. `POST /api/mocks/:id/offers` lists them and `POST /api/mocks/:id/offers/accept` accepts one; the server works the offers out again, and only accepted offers are saved.

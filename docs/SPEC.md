@@ -54,7 +54,7 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | --- | --- | --- |
 | Prospect | id, name, position, school, boardRank, heightIn, weightLb, active | Seeded from `data/prospects.csv`. Never deleted. |
 | Team | id (abbreviation), persona, needs | Seeded from `data/teams.csv`. |
-| DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (101 picks). |
+| DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (100 picks, rounds 1-3). |
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created. `teamId` changes on a trade. |
 | Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer you make, and each CPU offer you accept. |

@@ -9,7 +9,7 @@ const STATUS: { heading: string; items: string[] }[] = [
   {
     heading: "Done",
     items: [
-      "Prospect board with 150 ranked prospects",
+      "Prospect board with 175 ranked prospects",
       "Seeded CPU draft engine using team needs and GM personas",
       "API to create and load a mock draft",
     ],
