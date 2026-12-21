@@ -45,3 +45,10 @@ next-env.d.ts
 /.claude
 /.vibe-wise
 /generated/prisma
+
+# private working notes, kept on disk only
+/CLAUDE.md
+/docs/private/
+/docs/TASKS.md
+/docs/WORKFLOW.md
+/docs/cheatsheets/
