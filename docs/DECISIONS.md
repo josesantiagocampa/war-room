@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D51. End-to-end test of a full draft
+*2026-12-21*
+- **Decision:** One Playwright test (`e2e/draft.spec.ts`) creates a mock, takes the best available player on each of the user's turns, and checks that the draft completes with a grade row for each of the 32 teams, before and after a page reload. It runs in Chromium against a production build on port 3100, which is never an already-running server. It uses a separate Neon branch named `e2e`, set by `E2E_DATABASE_URL` (a direct, unpooled URL, kept in `.env.e2e.local` locally and a repository secret in CI). The config throws if the variable is missing, and the server starts with an empty `ANTHROPIC_API_KEY`, so the template messages are used. CI runs it after the build, after `prisma migrate deploy` on the branch.
+- **Alternatives:** Using the development database, which fills it with test mocks and risks real data. Stubbing the API in the browser, which skips the server and database. Covering trades and offers too, which the unit tests already cover. Running it only on a developer's machine.
+- **Why:** The unit tests cover pure functions, so nothing else checked that the pages, routes and database work together. A branch is isolated and free. The reload shows the draft was saved by the server. With no API key, runs are free and repeatable.
+- **Known limits:** The branch copies the data as it was when created, so a new draft order or team list needs a fresh branch (the test expects 32 graded teams). CI builds the app twice, once for the build step and once for the test. The test does not cover trades, offers or the model's replies.
+- **Revisit if:** Trades or sign-in change the main flow, CI becomes slow, or the share page is built (the spec's full flow ends there).
+
 ### D50. Draft order updates replace the old one
 *2026-12-21*
 - **Decision:** `data/draft-order.csv` holds the current 2027 order for rounds 1-3 (100 picks) with the date it was taken. A new order replaces the whole file, and the seed deletes draft slots that are no longer in it.

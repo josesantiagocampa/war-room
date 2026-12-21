@@ -21,7 +21,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 | Database | PostgreSQL on Neon, with Prisma and migrations |
 | Auth (planned) | Auth.js |
 | AI | Anthropic API, Claude Haiku 5.5 with structured JSON output |
-| Tests | Vitest, plus Playwright for 1 or 2 full flows (planned) |
+| Tests | Vitest, plus a Playwright test of a full draft against a separate database branch (D51); a second flow is planned |
 | CI/CD | GitHub Actions and Vercel |
 | Errors (planned) | Sentry and structured server logs |
 
@@ -114,7 +114,7 @@ A stale request, such as a double click, gets 409 Conflict. The guard is a condi
 | Trade math | Chart totals, persona tolerances, rejected offers |
 | LLM boundary | Invalid JSON, timeouts and bad choices fall back cleanly (mocked client) |
 | API routes | Wrong-turn pick returns 409, bad body returns 400 |
-| Full flow | Create a mock, draft, open the share page |
+| Full flow | Create a mock, draft, see the grades (done, D51); open the share page (planned) |
 
 Tests never call a real model.
 
