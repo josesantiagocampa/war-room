@@ -8,7 +8,7 @@ import { MAX_PICKS_PER_SIDE, pickValue } from "@/lib/trades/trades";
 import type { BoardPick } from "./draft-board";
 
 // What POST /trades sends back for a legal offer.
-type TradeAnswer = { accepted: boolean; picks: BoardPick[] };
+type TradeAnswer = { accepted: boolean; gmMessage: string; picks: BoardPick[] };
 
 const total = (overalls: number[]) => overalls.reduce((sum, overall) => sum + pickValue(overall), 0);
 
@@ -33,7 +33,8 @@ export default function TradeDialog({
   const [userSends, setUserSends] = useState<number[]>([]);
   const [cpuSends, setCpuSends] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // `text` is the verdict or an error; `quote` is the CPU GM's reply. One state, so both clear together.
+  const [message, setMessage] = useState<{ text: string; quote?: string } | null>(null);
 
   const unused = picks.filter((pick) => pick.prospectId === null);
   const cpuTeams = [...new Set(unused.map((pick) => pick.teamId))].filter((id) => !userTeams.includes(id)).sort();
@@ -63,17 +64,17 @@ export default function TradeDialog({
           // The traded picks changed hands, so the ticked boxes no longer mean anything.
           setUserSends([]);
           setCpuSends([]);
-          setMessage(`${cpuTeamId} accepted the trade.`);
+          setMessage({ text: `${cpuTeamId} accepted the trade.`, quote: answer.gmMessage });
         } else {
-          setMessage(`${cpuTeamId} declined the offer.`);
+          setMessage({ text: `${cpuTeamId} declined the offer.`, quote: answer.gmMessage });
         }
       } else {
         const failure = (await response.json()) as ApiError;
-        setMessage(failure.error.message);
+        setMessage({ text: failure.error.message });
         if (response.status === 409) await onStale();
       }
     } catch {
-      setMessage("could not reach the server, please try again");
+      setMessage({ text: "could not reach the server, please try again" });
     }
     setSubmitting(false);
   }
@@ -168,7 +169,12 @@ export default function TradeDialog({
         <Button onClick={send} disabled={submitting || userSends.length === 0 || cpuSends.length === 0}>
           {submitting ? "Sending..." : "Send offer"}
         </Button>
-        {message && <p role="status">{message}</p>}
+        {message && (
+          <div role="status">
+            <p>{message.text}</p>
+            {message.quote && <blockquote className="mt-1 border-l-2 pl-2 italic">{message.quote}</blockquote>}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

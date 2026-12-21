@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { gradeDraft } from "@/lib/grades/grade";
 import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
+import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
 import { applyTrade, tradeRejectionToError, type TradeBody } from "@/lib/mock-trade";
 import { getProspects } from "@/lib/prospects";
@@ -205,6 +206,8 @@ export type ProposeTradeResult =
       accepted: boolean;
       cpuReceives: number;
       cpuGives: number;
+      // The CPU GM's words about the verdict (D48).
+      gmMessage: string;
       // Every row of the mock, so the board can simply replace what it has.
       picks: { overall: number; round: number; teamId: string; prospectId: string | null }[];
     }
@@ -305,12 +308,24 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     throw error;
   }
 
+  // After the transaction on purpose: a slow model must not hold the row lock. The trade is saved
+  // by now, which is why nothing below may throw (D48).
+  const gmMessage = await tradeReply({
+    ...input,
+    mockId,
+    persona: cpuTeam.persona,
+    accepted,
+    cpuReceives,
+    cpuGives,
+  });
+
   const filled = new Map(fresh.map((pick) => [pick.overall, pick.prospectId]));
   return {
     ok: true,
     accepted,
     cpuReceives,
     cpuGives,
+    gmMessage,
     picks: picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId })),
   };
 }

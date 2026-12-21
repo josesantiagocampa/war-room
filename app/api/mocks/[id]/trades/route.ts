@@ -25,8 +25,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { status, code, message, field } = result.error;
       return errorResponse(status, code, message, field);
     }
-    const { accepted, cpuReceives, cpuGives, picks } = result;
-    return Response.json({ accepted, cpuReceives, cpuGives, picks });
+    const { accepted, cpuReceives, cpuGives, gmMessage, picks } = result;
+    return Response.json({ accepted, cpuReceives, cpuGives, gmMessage, picks });
   } catch (error) {
     console.error("could not save trade", error);
     return errorResponse(503, "UNAVAILABLE", "could not save the trade right now, please try again");
