@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createMockSchema, pickSchema } from "@/lib/mocks";
+import { createMockSchema, pickSchema, prospectRejection } from "@/lib/mocks";
 
 const valid = { rounds: 3, temp: 0.5, userTeams: ["NYJ"] };
 
@@ -60,5 +60,21 @@ describe("pickSchema", () => {
       expect(result.success).toBe(false);
       expect(result.error?.issues[0].path).toEqual(["prospectId"]);
     }
+  });
+});
+
+describe("prospectRejection", () => {
+  const notAvailable = { status: 404, code: "NOT_FOUND", field: "prospectId" };
+
+  test("allows an active prospect", () => {
+    expect(prospectRejection({ active: true })).toBeNull();
+  });
+
+  test("answers 404 when no prospect has that id", () => {
+    expect(prospectRejection(null)).toMatchObject(notAvailable);
+  });
+
+  test("answers 404 for an inactive prospect", () => {
+    expect(prospectRejection({ active: false })).toMatchObject(notAvailable);
   });
 });

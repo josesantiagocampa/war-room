@@ -7,8 +7,6 @@ import type { ApiError } from "@/lib/api/errors";
 
 // The text shown beside the chaos slider. 0 is the most predictable draft, 1 the most random.
 export function chaosLabel(temp: number): string {
-  // TODO(human): replace this placeholder with your own names. Decide what the label says at 0,
-  // somewhere in the middle and at 1 (for example, return a different string for each range of temp).
   if (temp <= 0.2) {
     return "Classic";
   }

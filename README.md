@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# War Room
 
-## Getting Started
+An NFL mock draft simulator where AI general managers negotiate trades within a deterministic value model and grade every draft.
 
-First, run the development server:
+**Try it: [war-room-coral-nu.vercel.app](https://war-room-coral-nu.vercel.app)**. No sign-in needed.
+
+## What you can do
+
+- Take over one or more teams for a draft of 1 to 3 rounds, and choose how predictable the CPU is.
+- Draft against CPU teams that weigh the prospect rankings, their needs and their GM's persona.
+- Propose pick trades. The other GM accepts or declines and answers in character.
+- Field trade-up offers from CPU teams while you are on the clock.
+- See a grade for every team when the draft ends.
+
+## How it works
+
+- **Code decides, the model talks.** Trade values, verdicts, offers and grades are plain TypeScript. The model only writes the GMs' messages, so it cannot change a pick or a value.
+- **The model is allowed to fail.** Every call has a 5 second timeout, schema validation and a fixed fallback message, with caps per mock and per day.
+- **The server owns the draft.** Every pick is a database row, and picks are written in a transaction. A stale request, such as a double click, gets 409 Conflict.
+- **Drafts are reproducible.** All CPU randomness comes from a seed stored with the mock, so the same seed and choices give the same draft.
+
+The draft, trade and grading logic lives in [`lib/draft/`](lib/draft/), [`lib/trades/`](lib/trades/) and [`lib/grades/`](lib/grades/), apart from the database and the UI, and is unit tested.
+
+## Stack
+
+TypeScript (strict), Next.js App Router, React, Tailwind CSS and shadcn/ui, PostgreSQL on Neon with Prisma, Zod, the Anthropic API, Vitest, GitHub Actions and Vercel.
+
+## Run it locally
+
+You need Node 24 and a PostgreSQL database (the project uses [Neon](https://neon.tech)).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # then fill in the database URLs
+npx prisma migrate deploy    # create the tables
+npx prisma db seed           # load teams, prospects and the draft order
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`ANTHROPIC_API_KEY` is optional. Without it, the GMs use fixed messages.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Checks: `npm run lint`, `npm run typecheck` and `npm test`. Tests need no database or API key.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## More
 
-## Learn More
+- [Spec](docs/SPEC.md): features, data model and API, including what is still planned
+- [Decisions](docs/DECISIONS.md): the main design choices, their alternatives and the reasons
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is an independent project, not affiliated with or endorsed by the NFL.

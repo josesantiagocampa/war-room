@@ -98,9 +98,8 @@ export type MakePickResult =
 // `checkPick` only looks for the prospect among the saved picks, so a made-up id passes it.
 // This is the lookup rule: null means the prospect can be picked, otherwise the answer to send.
 export function prospectRejection(prospect: { active: boolean } | null): PickFailure | null {
-  // TODO(human): `prospect` is null when no prospect has that id. Decide what that answers (D40 so far
-  // leans to 404 NOT_FOUND with field "prospectId"), and whether an inactive prospect (`active` false)
-  // gets the same answer or its own message. Return null when the prospect is fine.
+  // An unknown id and an inactive prospect get the same answer: the board only lists active players,
+  // so either one means a stale or hand-made request.
   // `prospect?.active` is undefined when `prospect` is null, so one check covers both cases.
   if (prospect?.active) return null;
   return { status: 404, code: "NOT_FOUND", message: "that player is not available, choose another", field: "prospectId" };
