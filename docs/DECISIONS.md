@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D52. Security upgrades stay inside the current major versions
+*2026-12-21*
+- **Decision:** Next.js and `eslint-config-next` move from 16.3.8 to 16.5.3 (the first release that fixes all advisories on the 16.3 line), still exactly pinned. Zod moves to 4.6.7 and its range floor to `^4.6.7`. `npm audit fix` (without `--force`) updates the rest within existing ranges, and the Prisma client, adapter and CLI are kept on the same version (7.10.1). `npm audit fix --force` is not used.
+- **Alternatives:** Jumping to the latest of everything, which adds unrelated change to a security fix. Upgrading only Next.js and Zod and leaving the dev-tool findings, which keeps `npm audit` noisy. Forcing the remaining Prisma fix, which downgrades Prisma to 6.12.0.
+- **Why:** The advisories were read against the code. The app uses no `use cache`, Server Actions, Edge runtime or image optimization, so most Next.js findings did not apply, but the fix is a same-major bump and cheap. Zod's memory finding applies to the array fields in request bodies. Vite, cross-spawn, minimatch, semver and typescript-eslint are build-time tools. 117 unit tests, typecheck, lint, the build and the end-to-end test pass after the change.
+- **Known limits:** `npm audit` still reports 3 high findings: `effect` (a ReDoS in `Schema.TemplateLiteral`), reached only through the Prisma CLI's config package. It is not in the running app, and the only offered fix is a Prisma downgrade.
+- **Revisit if:** Prisma publishes a release that bumps `effect`, or CI starts failing on audit results.
+
 ### D51. End-to-end test of a full draft
 *2026-12-21*
 - **Decision:** One Playwright test (`e2e/draft.spec.ts`) creates a mock, takes the best available player on each of the user's turns, and checks that the draft completes with a grade row for each of the 32 teams, before and after a page reload. It runs in Chromium against a production build on port 3100, which is never an already-running server. It uses a separate Neon branch named `e2e`, set by `E2E_DATABASE_URL` (a direct, unpooled URL, kept in `.env.e2e.local` locally and a repository secret in CI). The config throws if the variable is missing, and the server starts with an empty `ANTHROPIC_API_KEY`, so the template messages are used. CI runs it after the build, after `prisma migrate deploy` on the branch.
