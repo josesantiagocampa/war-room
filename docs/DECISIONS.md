@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D48. LLM client and the GM's trade reply
+*2026-12-21*
+- **Decision:** All model calls go through `lib/llm/client.ts`, using the official SDK and `claude-haiku-5-5` with thinking off. A call gets 5 seconds and no retries; any failure returns the caller's fixed fallback, and the client never throws. Each call writes an `AiCall` row (purpose, model, outcome, duration, token counts) before it starts, and no prompt or reply text. Calls stop at 20 per mock and 200 per 24 hours. The first caller is the CPU GM's reply to a trade offer, written after the trade is saved, in the same request, and shown under the code's verdict.
+- **Alternatives:** Plain `fetch`. A larger model. Retrying. Fetching the reply in a second request, which shows the verdict at once but adds a route and a loading state. Logging after the call, which lets simultaneous requests all pass the cap. Storing the text.
+- **Why:** The reply is flavor, so it must never delay a trade for long or make it fail. Code has already decided, and the prompt holds only server data, so there is no user text to inject. Calling after the transaction keeps the row lock short.
+- **Known limits:** The verdict can take up to 5 seconds longer. Requests landing within milliseconds of each other can slightly exceed a cap; prepaid credits with auto-reload off are the hard limit. One heavy user can use up the day's calls.
+- **Revisit if:** The wait is noticeable, the replies are too flat, or the caps are reached in normal use.
+
 ### D47. Draft grades
 *2026-12-21*
 - **Decision:** Every team with a pick is graded from three measures: value (chart value of the board ranks taken over the value of the picks used), needs filled (weighted by priority) and net trade points. Each becomes a percentile among the graded teams, combined 60/30/10 into a 0 to 100 score. Letters are curved by rank, A+ to D. Grades are shown on `/mock/[id]` and calculated on each view.
@@ -266,6 +274,5 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ## Open
 
-- Which Anthropic model to use.
-- How the spending cap and per-IP limit are enforced.
+- Whether AI calls also need a per-IP limit.
 - Auth.js's current status.

@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose and grades for every team. AI messages, share page previews and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, the CPU GM's reply to each offer and grades for every team. CPU trade offers, grade explanations, share page previews and sign-in are planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -20,7 +20,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 | Validation | Zod, for request bodies and LLM output |
 | Database | PostgreSQL on Neon, with Prisma and migrations |
 | Auth (planned) | Auth.js |
-| AI (planned) | Anthropic API, a small model with structured JSON output |
+| AI | Anthropic API, Claude Haiku 5.5 with structured JSON output |
 | Tests | Vitest, plus Playwright for 1 or 2 full flows (planned) |
 | CI/CD | GitHub Actions and Vercel |
 | Errors (planned) | Sentry and structured server logs |
@@ -58,7 +58,8 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created. `teamId` changes on a trade. |
 | Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer. |
-| Grade, AiCall (planned) | | Stored grades and a log of model calls. |
+| AiCall | mockId, purpose, model, outcome, durationMs, tokens | One per model call. Counted for the caps. No prompt or reply text. |
+| Grade (planned) | | Stored grades. |
 
 **Rows per pick instead of a JSON blob:** questions like "how often is a QB taken first?" are one SQL query, and a trade updates single rows.
 
@@ -81,8 +82,9 @@ Code decides what is allowed; the LLM chooses among allowed options and speaks i
 - **Rules.** 1 to 3 unused picks per side, and whoever receives the best pick must send at least 2.
 - **CPU offers (planned).** When a team's target is unlikely to last, code generates valid trade-up offers and the LLM picks one or none. It never invents picks or values.
 - **Counters (planned).** Code finds the smallest extra pick that makes an offer fair.
-- **Failure handling.** Every LLM call has a timeout and Zod validation, with a deterministic choice and template message as fallback. The draft never breaks because the model did.
-- **Cost and abuse limits.** A cap on AI calls per mock and per day. The user sends no free text to the model, so there is no prompt-injection surface.
+- **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
+- **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a deterministic choice and template message as fallback. The draft never breaks because the model did.
+- **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
 
 ## Grades
 
