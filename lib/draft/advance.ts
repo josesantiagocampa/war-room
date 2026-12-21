@@ -3,6 +3,17 @@ import { Candidate, DEFAULT_PICK_SETTINGS, PickSettings, PickTeam, choosePick } 
 
 export type Pick = { overall: number, prospectId: string, team: string };
 
+// A team's original needs minus the positions it has already drafted. `draftedIds` are that team's
+// own picks. Returns a new list, so `needs` is untouched. Also used by CPU trade offers (D49).
+export function remainingNeeds(
+  needs: PickTeam["needs"],
+  draftedIds: (string | null)[],
+  prospects: Candidate[],
+): PickTeam["needs"] {
+  const drafted = draftedIds.map((id) => prospects.find((x) => x.id === id)?.position);
+  return needs.filter((need) => !drafted.includes(need));
+}
+
 export function advance(
   draft: Pick[],
   prospects: Candidate[],
@@ -35,12 +46,8 @@ export function advance(
         const rng = createRng(seed, overall);
         const teamId = owner[overall - 1];
         const team = teams[teamId];
-        // Positions this team has already drafted: its earlier picks, looked up by prospect id.
-        const drafted = draftCopy
-            .filter((p) => p.team === teamId)
-            .map((p) => prospects.find((x) => x.id === p.prospectId)?.position);
-        // Current needs = original needs minus drafted positions (a new list; `teams` is untouched).
-        const needs = team.needs.filter((need) => !drafted.includes(need));
+        const draftedIds = draftCopy.filter((p) => p.team === teamId).map((p) => p.prospectId);
+        const needs = remainingNeeds(team.needs, draftedIds, prospects);
         const pick = choosePick(pool, { ...team, needs }, overall, rng, settings);
         draftCopy.push({ overall: overall, prospectId: pick.id, team: teamId });
         overall += 1;
