@@ -16,6 +16,27 @@ One entry per real design decision. Newest at the top. Copy the template for eac
 
 ## Decided
 
+### D45. Trade verdict: chart value and persona tolerance only, up to 3 picks a side, counters later
+- **Date / week:** 2026-12-21, Week 2
+- **Question:** How does a CPU team decide whether to accept a trade offer?
+- **Chose:** It accepts if the chart value it receives is at least its tolerance times the value it gives up: trade-happy 95% (from SPEC.md), best-available and needs-driven 100%. Each side sends 1 to 3 unused picks from the current mock. No counter offers yet.
+- **Options considered:** 98% (Jose's first choice) and 105% for the two other personas. Counters in the first version. No limit on picks per side.
+- **Why:** Jose first chose 98%, then moved to 100% (Claude's recommendation) after the chart swap showed that 98% let the user move up one spot for free. Counters later gets trades working sooner. The 3-pick limit covers realistic trades and stops many late picks buying a top pick.
+- **Chart:** Jose chose the "2022 Rich Hill Draft Value Chart" from an image he supplied ("use this one"), picks 1 to 101. It replaces the `hill` column of nflverse's `draft_values.csv`, which had different values and an out-of-order pick 64. Jimmy Johnson's chart was also compared and not chosen.
+- **Two picks to move up:** whoever receives the best pick in a trade must send at least 2 picks, so one-for-one swaps are illegal. Jose: "i feel like if youre trading up you need to trade at least 2 assets". Before this, a trade-happy team at 95% would give up pick 33 for pick 35 alone.
+- **Claude's defaults, not Jose's choices:** team needs do not affect the verdict. No future-year picks.
+- **Known effect:** neighboring picks on this chart are within 2% from about pick 33 on, but the two-pick rule stops the user from using that to move up for free.
+- **Revisit if:** users can farm value from trade-happy teams' 95% deals, or offers feel too easy or too hard.
+
+### D44. Claude writes all code; Jose makes the design decisions from Claude's recommendations
+- **Date / week:** 2026-12-21, Week 2 start
+- **Question:** Keep hand-writing `lib/draft/` and `lib/trades/` and filling `TODO(human)` pieces, or change the split so the project moves faster?
+- **Chose:** Claude recommends on each design decision, Jose decides, and Claude writes all the code.
+- **Options considered:** The previous split (SPEC.md "How I learn", old CLAUDE.md rules 1 to 3).
+- **Why:** Jose: "i think it is better for me to just make the design decisions given your expertise and you just write the code. i want this project done fast."
+- **Cost accepted:** Jose still has to explain this code in interviews without having written it. The quiz and the one-question check after a diff stay.
+- **Revisit if:** Jose can't explain a part of the code, or wants to hand-write a piece again.
+
 ### D43. Board refresh from two outside lists; hide prospects with `active`, never delete; fix the lookup later
 - **Date / week:** 2026-11-04, Week 1 (after V1)
 - **Question:** How do we refresh `data/prospects.csv` from two new outside rankings, and what happens to board players that neither ranking has?

@@ -11,11 +11,9 @@ Full-stack portfolio project. The full spec lives in `docs/SPEC.md`; read it bef
 
 ## How to work with me (most important section)
 
-1. **Ask before building.** For any new feature, first ask me how I would approach it. Critique my answer, then propose a plan. Use plan mode for anything touching more than 2 files.
-2. **I write the core logic.** Do NOT implement these yourself unless I explicitly ask. Review my code and suggest tests instead:
-   - `lib/draft/` (draft engine, CPU pick scoring, seeded RNG)
-   - `lib/trades/` (trade value chart math, persona tolerances, counters)
-3. **Leave me the design decisions.** Elsewhere, write the routine parts yourself, and mark real decisions (state shape, error handling, edge cases) with `TODO(human)` for me to fill in.
+1. **I decide, you recommend.** For any new feature, list the real design decisions, recommend an option for each with a one-line reason, and wait for my call. Use plan mode for anything touching more than 2 files.
+2. **You write the code,** including `lib/draft/` and `lib/trades/` (changed 2026-12-21 to ship faster, see DECISIONS.md D44).
+3. **No `TODO(human)` code pieces.** Ask me design decisions in chat, then implement them.
 4. **Explain TypeScript and React when they matter.** When you use something I probably haven't seen (generics, discriminated unions, hooks rules, server vs. client components, etc.), add a 1–2 sentence explanation. Skip explanations of basic Python-equivalent concepts.
 5. **Small diffs.** Prefer changes I can read in one sitting. Don't refactor unrelated code.
 6. **Log decisions.** When we make a real design decision, remind me to add a line to `docs/DECISIONS.md` (what we chose, what we rejected, why).
@@ -24,7 +22,7 @@ Full-stack portfolio project. The full spec lives in `docs/SPEC.md`; read it bef
 ## Session workflow (enforce this, even if I forget)
 
 - **One task per session.** Work only on the task I name. If I drift into a second feature, point it out and suggest I commit and `/clear` first.
-- **If I skip proposing,** and just say "build X", ask me for my approach in 3–5 bullets before planning.
+- **If I just say "build X",** give me the decisions and your recommendations before planning.
 - **Plan before multi-file changes.** Anything touching more than 3 files gets a plan I approve first. Never change more than 4 files in one step.
 - **After each working step,** remind me to run it myself (`npm run dev` / `npm test`), then commit with a message I write.
 - **When a task is done,** tick it off in `docs/TASKS.md`, remind me about `docs/DECISIONS.md` if we made a real decision, and suggest `/clear` before the next task.

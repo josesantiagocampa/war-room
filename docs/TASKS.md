@@ -33,6 +33,11 @@ Done when: you can run a full 3-round mock end to end in the browser, ugly but c
 
 - [ ] **Inactive prospects in saved mocks (D43).** `getProspects()` returns only active players, so the mock page and `advance` cannot look up a prospect who was picked and later set to `active = false`. Split "who can still be picked" (active only) from "look up a name or position" (all prospects). Touches `lib/prospects.ts`, `app/mock/[id]/page.tsx` and `lib/mocks.ts`, so plan first. *(Jose designs; Claude + TODO(human))* Done when: a saved mock with an inactive player picked shows his name and position, and his team's needs drop correctly. Until then, do not set `active = false` for anyone who may already be in a saved mock.
 
+## Week 2: trades and AI
+
+- [x] **13. Trade value chart and verdict.** Pick values for 1-101 and a pure function that accepts or declines an offer, with tests. (`evaluateTrade` in `lib/trades/trades.ts`, tests in `tests/trades.test.ts`, see D45.)
+- [ ] **14. User-proposed trades.** `POST /api/mocks/:id/trades`: judge the offer, move the picks in one transaction, then run CPU picks if the user traded away the pick on the clock (D42), and a way to make the offer on the board. Counters come later.
+
 ## Later weeks (not planned in detail yet)
 
-Week 2: trades and AI. Week 3: UI polish, share page, Sentry, Playwright. Week 4: ship and get users. See `docs/SPEC.md`.
+Rest of Week 2: counters, CPU trade-up offers, LLM client, GM messages, grades, results page. Week 3: UI polish, share page, Sentry, Playwright. Week 4: ship and get users. See `docs/SPEC.md`.
