@@ -15,7 +15,7 @@ export type TradeFacts = TradeOffer & {
 
 const replySchema = z.object({ message: z.string().min(1).max(200) });
 
-const STYLE: Record<Persona, string> = {
+export const STYLE: Record<Persona, string> = {
   BEST_AVAILABLE: "You trust your draft board and are unmoved by sales talk.",
   NEEDS_DRIVEN: "You are focused on filling the holes in your roster.",
   TRADE_HAPPY: "You love making deals and enjoy the haggling.",

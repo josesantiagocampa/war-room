@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api/errors";
+import type { OfferWithMessage } from "@/lib/llm/offer-messages";
 import type { CpuOffer } from "@/lib/trades/offers";
 import type { BoardPick } from "./draft-board";
 
 // What POST /offers sends back: the offers, and the pick they are for.
-type OffersAnswer = { overall: number | null; offers: CpuOffer[] };
+type OffersAnswer = { overall: number | null; offers: OfferWithMessage[] };
 
 // Null means the offers could not be loaded.
 async function fetchOffers(mockId: string): Promise<OffersAnswer | null> {
@@ -92,8 +93,7 @@ export default function CpuOffers({
           <li key={offer.cpuTeamId} className="flex items-center justify-between gap-2 py-1">
             <div>
               <p>
-                <span className="font-semibold">{offer.cpuTeamId}:</span> &ldquo;We want to move up to pick{" "}
-                {onClock.overall}.&rdquo;
+                <span className="font-semibold">{offer.cpuTeamId}:</span> &ldquo;{offer.message}&rdquo;
               </p>
               <p>
                 You get picks {offer.cpuSends.join(", ")} ({offer.cpuGives.toFixed(1)}) for pick {onClock.overall} (

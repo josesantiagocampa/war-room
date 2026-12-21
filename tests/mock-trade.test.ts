@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Position } from "@/generated/prisma/enums";
 import { advance, type Pick } from "@/lib/draft/advance";
 import type { Candidate, PickTeam } from "@/lib/draft/pick";
-import { applyTrade, tradeRejectionToError, tradeSchema } from "@/lib/mock-trade";
+import { applyTrade, findOffer, tradeRejectionToError, tradeSchema } from "@/lib/mock-trade";
 
 // Pick 1 is made. NYJ (the user) is on the clock at 2 and also holds 5.
 const rows = [
@@ -63,6 +63,23 @@ describe("advance after a trade", () => {
 
     expect(draft.map((pick) => pick.team)).toEqual(["AAA", "AAA"]);
     expect(draft[1].overall).toBe(2);
+  });
+});
+
+describe("findOffer", () => {
+  const offers = [moveDown];
+  const body = { overall: 2, cpuTeamId: "AAA", cpuSends: [4, 3] };
+
+  test("finds the server's offer whatever order the picks arrive in", () => {
+    expect(findOffer(offers, body)).toBe(moveDown);
+  });
+
+  test.each([
+    ["another team", { ...body, cpuTeamId: "BBB" }],
+    ["different picks", { ...body, cpuSends: [3, 5] }],
+    ["only some of the picks", { ...body, cpuSends: [3] }],
+  ])("finds nothing for %s", (_name, changed) => {
+    expect(findOffer(offers, changed)).toBeUndefined();
   });
 });
 

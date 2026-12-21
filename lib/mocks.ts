@@ -5,11 +5,12 @@ import { prisma } from "@/lib/db";
 import { gradeDraft } from "@/lib/grades/grade";
 import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
+import { offerMessages, type OfferWithMessage } from "@/lib/llm/offer-messages";
 import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
 import { applyTrade, findOffer, tradeRejectionToError, type AcceptOfferBody, type TradeBody } from "@/lib/mock-trade";
 import { getProspects } from "@/lib/prospects";
-import { cpuOffers, type CpuOffer } from "@/lib/trades/offers";
+import { cpuOffers } from "@/lib/trades/offers";
 import { evaluateTrade, type TradeOffer } from "@/lib/trades/trades";
 
 // What the user sends (D38). The seed, dates and picks are the server's job, not the user's.
@@ -385,7 +386,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
 // `overall` says which pick they are for; the list is empty when nobody calls or it is not your turn.
 export async function getOffers(
   mockId: string,
-): Promise<{ ok: true; overall: number | null; offers: CpuOffer[] } | { ok: false; error: PickFailure }> {
+): Promise<{ ok: true; overall: number | null; offers: OfferWithMessage[] } | { ok: false; error: PickFailure }> {
   const mock = await findMockForTrade(mockId);
   if (!mock) return { ok: false, error: noMock };
 
@@ -394,7 +395,7 @@ export async function getOffers(
   return {
     ok: true,
     overall: current?.overall ?? null,
-    offers: cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects),
+    offers: await offerMessages(mockId, cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects), teams),
   };
 }
 
