@@ -9,4 +9,8 @@ export default defineConfig({
       "@": path.resolve(__dirname),
     },
   },
+  test: {
+    // Only the unit tests. e2e/ holds Playwright tests, which need their own runner (npm run test:e2e).
+    include: ["tests/**/*.test.ts"],
+  },
 });
