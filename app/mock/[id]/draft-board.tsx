@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApiError } from "@/lib/api/errors";
+import CpuOffers from "./cpu-offers";
 import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
@@ -122,6 +123,13 @@ export default function DraftBoard({
             <h2 className="mb-2 font-semibold">
               You are on the clock: pick {onClock.overall} ({onClock.teamId})
             </h2>
+            <CpuOffers
+              mockId={mockId}
+              picks={picks}
+              onClock={onClock}
+              onTraded={setPicks}
+              onStale={reload}
+            />
             <div className="mb-2">
               {/* A trade replaces every row, because picks change owner as well as player. */}
               <TradeDialog
