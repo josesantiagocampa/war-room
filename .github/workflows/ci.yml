@@ -36,5 +36,21 @@ jobs:
       # Vitest unit tests. They never touch the database or a real LLM API.
       - run: npm test
 
-      # Slowest step, so it runs last. No DATABASE_URL is needed (see the local experiment).
+      # Slow, so it runs after the quick checks. No DATABASE_URL is needed (see the local experiment).
       - run: npm run build
+
+      # The last three steps are the end-to-end test. It uses the `e2e` Neon branch, never the real
+      # database. E2E_DATABASE_URL is a repository secret and must be the direct (not pooled) URL.
+
+      # Applies any new migrations to the branch, which was copied before they existed.
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.E2E_DATABASE_URL }}
+
+      # Downloads the browser, plus the Linux libraries it needs on this fresh machine.
+      - run: npx playwright install --with-deps chromium
+
+      # Builds again, starts the server and drafts a full mock (see playwright.config.ts).
+      - run: npm run test:e2e
+        env:
+          E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
