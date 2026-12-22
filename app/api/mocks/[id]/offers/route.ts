@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/api/errors";
+import { reportError } from "@/lib/api/report-error";
 import { getOffers } from "@/lib/mocks";
 
 // The CPU offers for the pick on the clock (D49). POST rather than GET although it takes no body:
@@ -15,6 +16,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return Response.json({ overall: result.overall, offers: result.offers });
   } catch (error) {
     console.error("could not load trade offers", error);
+    await reportError(error);
     return errorResponse(503, "UNAVAILABLE", "could not load trade offers right now, please try again");
   }
 }

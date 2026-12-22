@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/api/errors";
+import { reportError } from "@/lib/api/report-error";
 import { acceptOfferSchema } from "@/lib/mock-trade";
 import { acceptOffer } from "@/lib/mocks";
 
@@ -28,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json({ picks: result.picks });
   } catch (error) {
     console.error("could not save the accepted offer", error);
+    await reportError(error);
     return errorResponse(503, "UNAVAILABLE", "could not save the trade right now, please try again");
   }
 }

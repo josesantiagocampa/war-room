@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/api/errors";
+import { reportError } from "@/lib/api/report-error";
 import { makePick, pickSchema } from "@/lib/mocks";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,6 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json({ picks: result.picks });
   } catch (error) {
     console.error("could not save pick", error);
+    await reportError(error);
     return errorResponse(503, "UNAVAILABLE", "could not save the pick right now, please try again");
   }
 }

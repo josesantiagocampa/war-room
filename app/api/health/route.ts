@@ -1,3 +1,4 @@
+import { reportError } from "@/lib/api/report-error";
 import { prisma } from "@/lib/db";
 
 // A GET route handler: visiting /api/health runs this function on the server.
@@ -8,6 +9,7 @@ export async function GET() {
     return Response.json({ ok: true });
   } catch (error) {
     console.error("db currently unavailable", error);
+    await reportError(error);
     return Response.json({ ok: false }, { status: 503 });
   }
 }

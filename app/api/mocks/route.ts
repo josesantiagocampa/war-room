@@ -1,4 +1,5 @@
 import { errorResponse } from "@/lib/api/errors";
+import { reportError } from "@/lib/api/report-error";
 import { createMock, createMockSchema } from "@/lib/mocks";
 
 export async function POST(request: Request) {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   } catch (error) {
     // The full error goes to the server log; the visitor never sees it.
     console.error("could not create mock", error);
+    await reportError(error);
     // 503 = our side, probably temporary (same choice as app/api/health/route.ts).
     return errorResponse(503, "UNAVAILABLE", "could not create the mock right now, please try again");
   }
