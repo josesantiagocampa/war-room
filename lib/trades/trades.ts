@@ -1,8 +1,8 @@
 import type { Persona } from "@/generated/prisma/enums";
 import type { PickRow } from "@/lib/mock-pick";
 
-// "2022 Rich Hill Draft Value Chart", picks 1 to 101, typed from the chart image Jose supplied
-// (D45). Index 0 is pick 1.
+// "2022 Rich Hill Draft Value Chart", picks 1 to 257, typed from the chart image Jose supplied
+// (D45, extended to pick 256 in D54). The image stops at 256, so 257 repeats 0.9. Index 0 is pick 1.
 export const PICK_VALUES: readonly number[] = [
   1000, 717, 514.1, 469.4, 428.5, 391.2, 357.2, 326.1, 297.7, 271.8, // 1-10
   261.1, 250.9, 241, 231.6, 222.5, 213.7, 205.3, 197.3, 189.5, 182.1, // 11-20
@@ -14,8 +14,27 @@ export const PICK_VALUES: readonly number[] = [
   53.8, 52.8, 51.8, 50.8, 49.9, 49, 48, 47.1, 46.3, 45.4, // 71-80
   44.5, 43.7, 42.9, 42.1, 41.3, 40.5, 39.8, 39, 38.3, 37.6, // 81-90
   36.9, 36.2, 35.5, 34.8, 34.2, 33.5, 32.8, 32.1, 31.3, 30.6, // 91-100
-  30, // 101
+  30, 29.3, 28.6, 28, 27.4, 26.8, 26.2, 25.6, 25, 24.5, // 101-110
+  23.9, 23.4, 22.9, 22.4, 21.9, 21.4, 20.9, 20.4, 20, 19.5, // 111-120
+  19.1, 18.7, 18.3, 17.9, 17.5, 17.1, 16.7, 16.3, 16, 15.6, // 121-130
+  15.3, 14.9, 14.6, 14.3, 13.9, 13.6, 13.3, 13, 12.7, 12.5, // 131-140
+  12.2, 11.9, 11.6, 11.4, 11.1, 10.9, 10.6, 10.4, 10.2, 10, // 141-150
+  9.7, 9.5, 9.3, 9.1, 8.9, 8.7, 8.5, 8.3, 8.1, 7.9, // 151-160
+  7.8, 7.6, 7.4, 7.3, 7.1, 6.9, 6.8, 6.6, 6.5, 6.3, // 161-170
+  6.2, 6.1, 5.9, 5.8, 5.7, 5.5, 5.4, 5.3, 5.2, 5.1, // 171-180
+  5, 4.8, 4.7, 4.6, 4.5, 4.4, 4.3, 4.2, 4.1, 4, // 181-190
+  4, 3.9, 3.8, 3.7, 3.6, 3.5, 3.5, 3.4, 3.3, 3.2, // 191-200
+  3.2, 3.1, 3, 3, 2.9, 2.8, 2.8, 2.7, 2.6, 2.6, // 201-210
+  2.5, 2.5, 2.4, 2.4, 2.3, 2.3, 2.2, 2.2, 2.1, 2.1, // 211-220
+  2, 2, 1.9, 1.9, 1.8, 1.8, 1.8, 1.7, 1.7, 1.6, // 221-230
+  1.6, 1.6, 1.5, 1.5, 1.5, 1.4, 1.4, 1.4, 1.3, 1.3, // 231-240
+  1.3, 1.3, 1.2, 1.2, 1.2, 1.1, 1.1, 1.1, 1.1, 1, // 241-250
+  1, 1, 1, 1, 0.9, 0.9, 0.9, // 251-257
 ];
+
+// How many picks the player board is ranked over. Grades and CPU reach (D47, D49) read a player's
+// worth off the first 101 chart values, so a longer chart must not change them (D54).
+export const RANKED_PICKS = 101;
 
 // The share of the value it gives up that a CPU team must get back. `Record<Persona, number>`
 // means the compiler reports an error if a persona is added and has no tolerance.
@@ -25,7 +44,7 @@ export const TOLERANCE: Record<Persona, number> = {
   TRADE_HAPPY: 0.95,
 };
 
-export const MAX_PICKS_PER_SIDE = 3;
+export const MAX_PICKS_PER_SIDE = 5;
 
 // A trade is between one of the user's teams and one CPU team. Picks are named by overall number.
 export type TradeOffer = {

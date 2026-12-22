@@ -1,5 +1,5 @@
 import type { Position } from "@/generated/prisma/enums";
-import { PICK_VALUES, pickValue } from "@/lib/trades/trades";
+import { pickValue, RANKED_PICKS } from "@/lib/trades/trades";
 
 // How much each measure counts toward the 0-100 score (D47).
 export const GRADE_WEIGHTS = { value: 0.6, needs: 0.3, trades: 0.1 };
@@ -27,8 +27,8 @@ export type TeamGrade = {
   tradeNet: number; // chart points received minus sent
 };
 
-// A player's board rank read off the pick chart. The chart stops at 101, so lower ranks count as 101.
-const playerValue = (boardRank: number) => pickValue(Math.min(boardRank, PICK_VALUES.length));
+// A player's board rank read off the pick chart. Ranks are read over the first 101 picks only, so lower ranks count as 101.
+const playerValue = (boardRank: number) => pickValue(Math.min(boardRank, RANKED_PICKS));
 
 // 1, 0.63, 0.5 for the first, second and third need (D25).
 const needWeight = (index: number) => 1 / Math.log2(index + 2);

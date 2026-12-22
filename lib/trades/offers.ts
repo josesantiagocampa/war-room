@@ -1,7 +1,7 @@
 import { remainingNeeds } from "@/lib/draft/advance";
 import type { Candidate, PickTeam } from "@/lib/draft/pick";
 import type { PickRow } from "@/lib/mock-pick";
-import { MAX_PICKS_PER_SIDE, PICK_VALUES, pickValue, type TradeOffer } from "@/lib/trades/trades";
+import { MAX_PICKS_PER_SIDE, pickValue, RANKED_PICKS, type TradeOffer } from "@/lib/trades/trades";
 
 // Which CPU teams call while the user is on the clock, and what they offer (D49). Pure and with no
 // randomness: the same board always gives the same offers.
@@ -13,9 +13,9 @@ export const MAX_OFFERS = 3;
 // The same shape as an offer the user makes: here `userSends` is always just the pick on the clock.
 export type CpuOffer = TradeOffer & { cpuReceives: number; cpuGives: number };
 
-// Is the player ranked `rank` worth taking at pick `overall`? Ranks past the chart never are.
+// Is the player ranked `rank` worth taking at pick `overall`? Ranks past the first 101 never are.
 export function withinReach(rank: number, overall: number): boolean {
-  return rank <= PICK_VALUES.length && pickValue(rank) >= REACH_SHARE * pickValue(overall);
+  return rank <= RANKED_PICKS && pickValue(rank) >= REACH_SHARE * pickValue(overall);
 }
 
 // The board rank of the best player this team would move up for, or null if it would rather wait.

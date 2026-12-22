@@ -25,7 +25,7 @@ describe("tradeSchema", () => {
 
   test.each([
     ["an empty side", { ...body, userSends: [] }],
-    ["four picks on a side", { ...body, cpuSends: [3, 4, 5, 6] }],
+    ["six picks on a side", { ...body, cpuSends: [3, 4, 5, 6, 7, 8] }],
     ["a pick number that does not exist", { ...body, userSends: [102] }],
     ["a missing team", { ...body, cpuTeamId: "" }],
   ])("rejects %s", (_name, bad) => {

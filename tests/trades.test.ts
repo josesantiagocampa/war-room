@@ -24,17 +24,27 @@ const offer = (userSends: number[], cpuSends: number[]): TradeOffer => ({
 });
 
 describe("the value chart", () => {
-  test("has a value for every pick from 1 to 101", () => {
-    expect(PICK_VALUES).toHaveLength(101);
+  test("has a value for every pick from 1 to 257", () => {
+    expect(PICK_VALUES).toHaveLength(257);
     expect(pickValue(1)).toBe(1000);
     expect(pickValue(101)).toBe(30);
+    expect(pickValue(102)).toBe(29.3);
+    expect(pickValue(180)).toBe(5.1);
+    expect(pickValue(256)).toBe(0.9);
+    expect(pickValue(257)).toBe(0.9);
     expect(() => pickValue(0)).toThrow();
-    expect(() => pickValue(102)).toThrow();
+    expect(() => pickValue(258)).toThrow();
   });
 
-  test("is worth less with every later pick", () => {
-    const rises = PICK_VALUES.flatMap((value, i) => (i > 0 && value >= PICK_VALUES[i - 1] ? [i + 1] : []));
+  test("is never worth more with a later pick", () => {
+    const rises = PICK_VALUES.flatMap((value, i) => (i > 0 && value > PICK_VALUES[i - 1] ? [i + 1] : []));
     expect(rises).toEqual([]);
+  });
+
+  // The chart is rounded to one decimal, so from about pick 190 neighbors tie. Before that every pick is worth less.
+  test("is worth strictly less with every later pick through 189", () => {
+    const ties = PICK_VALUES.slice(0, 189).flatMap((value, i) => (i > 0 && value >= PICK_VALUES[i - 1] ? [i + 1] : []));
+    expect(ties).toEqual([]);
   });
 });
 
@@ -66,7 +76,7 @@ describe("evaluateTrade", () => {
 
   test.each([
     ["an empty side", offer([], [20]), "bad_size"],
-    ["four picks on one side", offer([35, 40, 41, 42], [20]), "bad_size"],
+    ["six picks on one side", offer([35, 40, 41, 42, 58, 59], [20]), "bad_size"],
     ["the same pick twice", offer([40, 40], [20]), "duplicate_pick"],
     ["a team that is not the user's", { ...offer([10], [20]), userTeamId: "BBB" }, "not_your_team"],
     ["a trade with the user's own team", { ...offer([10], [35]), cpuTeamId: "NYJ" }, "not_a_cpu_team"],
