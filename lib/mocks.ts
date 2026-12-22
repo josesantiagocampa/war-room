@@ -8,7 +8,14 @@ import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
 import { offerMessages, type OfferWithMessage } from "@/lib/llm/offer-messages";
 import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
-import { applyTrade, findOffer, tradeRejectionToError, type AcceptOfferBody, type TradeBody } from "@/lib/mock-trade";
+import {
+  applyTrade,
+  findOffer,
+  tradePool,
+  tradeRejectionToError,
+  type AcceptOfferBody,
+  type TradeBody,
+} from "@/lib/mock-trade";
 import { getAllProspects, getProspects } from "@/lib/prospects";
 import { cpuOffers } from "@/lib/trades/offers";
 import { evaluateTrade, type TradeOffer } from "@/lib/trades/trades";
@@ -31,29 +38,32 @@ export async function createMock(input: CreateMockInput): Promise<CreateMockResu
   // Reference data: it does not change during the request, so it is read outside the transaction.
   const [teamRows, slots, prospects] = await Promise.all([
     prisma.team.findMany(),
-    prisma.draftSlot.findMany({ where: { round: { lte: input.rounds } }, orderBy: { overall: "asc" } }),
+    prisma.draftSlot.findMany({ orderBy: { overall: "asc" } }),
     getProspects(),
   ]);
+  // The board is the rounds the mock drafts. The later rounds stay off it but can still be traded (D54).
+  const board = slots.filter((slot) => slot.round <= input.rounds);
+  const offBoard = slots.filter((slot) => slot.round > input.rounds);
 
   // Postgres cannot check the items of a String[] (D38), so the team ids are checked here.
   const unknown = input.userTeams.find((id) => !teamRows.some((team) => team.id === id));
   if (unknown) return { ok: false, field: "userTeams", message: `unknown team: ${unknown}` };
 
-  if (slots.length === 0) throw new Error("no draft slots found; has the database been seeded?");
+  if (board.length === 0) throw new Error("no draft slots found; has the database been seeded?");
 
   // The seed is stored on the Mock so every later request rebuilds the same generator (D35).
   // Below 2**31 so it fits the Int column.
   const seed = randomInt(2 ** 31);
 
   const teams: Record<string, PickTeam> = Object.fromEntries(teamRows.map((team) => [team.id, team]));
-  const owner = slots.map((slot) => slot.teamId);
+  const owner = board.map((slot) => slot.teamId);
   const draft = advance([], prospects, teams, owner, input.userTeams, seed, {
     ...DEFAULT_PICK_SETTINGS,
     temperature: input.temp,
   });
   const prospectByOverall = new Map(draft.map((pick) => [pick.overall, pick.prospectId]));
 
-  // One transaction: the Mock and every MockPick are saved together or not at all.
+  // One transaction: the Mock, every MockPick and every OffBoardPick are saved together or not at all.
   const mock = await prisma.$transaction(async (tx) => {
     const created = await tx.mock.create({
       data: {
@@ -65,12 +75,20 @@ export async function createMock(input: CreateMockInput): Promise<CreateMockResu
       },
     });
     await tx.mockPick.createMany({
-      data: slots.map((slot) => ({
+      data: board.map((slot) => ({
         mockId: created.id,
         overall: slot.overall,
         round: slot.round,
         teamId: slot.teamId,
         prospectId: prospectByOverall.get(slot.overall) ?? null,
+      })),
+    });
+    await tx.offBoardPick.createMany({
+      data: offBoard.map((slot) => ({
+        mockId: created.id,
+        overall: slot.overall,
+        round: slot.round,
+        teamId: slot.teamId,
       })),
     });
     return created;
@@ -224,6 +242,7 @@ function findMockForTrade(mockId: string) {
       temp: true,
       userTeams: true,
       mockPicks: { select: { overall: true, round: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
+      offBoardPicks: { select: { overall: true, teamId: true }, orderBy: { overall: "asc" } },
     },
   });
 }
@@ -268,6 +287,7 @@ async function saveTrade({
 }): Promise<BoardRow[] | null> {
   // Named one by one, so extra fields on `offer` (such as `overall`) are never written to the database.
   const { userTeamId, cpuTeamId, userSends, cpuSends } = offer;
+  const offBoard = new Set(mock.offBoardPicks.map((pick) => pick.overall));
 
   let picks = mock.mockPicks;
   let fresh: DraftPick[] = [];
@@ -300,10 +320,14 @@ async function saveTrade({
             ...cpuSends.map((overall) => ({ overall, from: cpuTeamId, to: userTeamId })),
           ];
           for (const { overall, from, to } of moves) {
-            const { count } = await tx.mockPick.updateMany({
-              where: { mockId, overall, teamId: from, prospectId: null },
-              data: { teamId: to },
-            });
+            // A pick lives in exactly one table. Off-board picks are never used, so unlike a board
+            // pick there is no `prospectId: null` to check; the owner check is the guard.
+            const { count } = offBoard.has(overall)
+              ? await tx.offBoardPick.updateMany({ where: { mockId, overall, teamId: from }, data: { teamId: to } })
+              : await tx.mockPick.updateMany({
+                  where: { mockId, overall, teamId: from, prospectId: null },
+                  data: { teamId: to },
+                });
             if (count === 0) throw new AdvanceRaceError();
           }
           for (const pick of fresh) {
@@ -353,7 +377,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no team with that id", field: "cpuTeamId" } };
   }
 
-  const result = evaluateTrade(mock.mockPicks, mock.userTeams, cpuTeam.persona, input);
+  const result = evaluateTrade(tradePool(mock.mockPicks, mock.offBoardPicks), mock.userTeams, cpuTeam.persona, input);
   if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
   const { accepted, cpuReceives, cpuGives } = result;
 

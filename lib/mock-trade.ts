@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { ErrorCode } from "@/lib/api/errors";
 import type { PickRow } from "@/lib/mock-pick";
-import { MAX_PICKS_PER_SIDE, type TradeOffer, type TradeRejection } from "@/lib/trades/trades";
+import { MAX_PICKS_PER_SIDE, PICK_VALUES, type TradeOffer, type TradeRejection } from "@/lib/trades/trades";
 
+// The chart has one value per pick of the 2027 draft, so its length is the last pick number (D54).
 const side = z
-  .array(z.int("picks must be whole numbers").min(1, "no such pick").max(101, "no such pick"))
+  .array(z.int("picks must be whole numbers").min(1, "no such pick").max(PICK_VALUES.length, "no such pick"))
   .min(1, "each side needs at least 1 pick")
   .max(MAX_PICKS_PER_SIDE, `each side can send at most ${MAX_PICKS_PER_SIDE} picks`);
 
@@ -43,7 +44,15 @@ export function applyTrade<T extends PickRow>(picks: T[], offer: TradeOffer): T[
   });
 }
 
-type TradeError = { status: number; code: ErrorCode; message: string; field?: string };
+// Every pick a trade can use: the board's rows plus the off-board ones (rounds the mock does not
+// draft, D54). Off-board picks are never used, so they count as unused (`prospectId: null`) for the
+// trade rules. Only trades read this list: "who is on the clock" must keep looking at the board
+// alone, or the first off-board pick would look like the next pick to make.
+export function tradePool(board: PickRow[], offBoard: { overall: number; teamId: string }[]): PickRow[] {
+  return [...board, ...offBoard.map(({ overall, teamId }) => ({ overall, teamId, prospectId: null }))];
+}
+
+type TradeError ={ status: number; code: ErrorCode; message: string; field?: string };
 
 // An offer that breaks a rule is 400. One that no longer matches the board is 409. A legal offer
 // the CPU team turns down is not an error at all, so it is not in this list.

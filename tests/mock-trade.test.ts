@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { Position } from "@/generated/prisma/enums";
 import { advance, type Pick } from "@/lib/draft/advance";
 import type { Candidate, PickTeam } from "@/lib/draft/pick";
-import { applyTrade, findOffer, tradeRejectionToError, tradeSchema } from "@/lib/mock-trade";
+import { applyTrade, findOffer, tradePool, tradeRejectionToError, tradeSchema } from "@/lib/mock-trade";
+import { evaluateTrade } from "@/lib/trades/trades";
 
 // Pick 1 is made. NYJ (the user) is on the clock at 2 and also holds 5.
 const rows = [
@@ -26,10 +27,39 @@ describe("tradeSchema", () => {
   test.each([
     ["an empty side", { ...body, userSends: [] }],
     ["six picks on a side", { ...body, cpuSends: [3, 4, 5, 6, 7, 8] }],
-    ["a pick number that does not exist", { ...body, userSends: [102] }],
+    ["a pick number past the last pick", { ...body, userSends: [258] }],
     ["a missing team", { ...body, cpuTeamId: "" }],
   ])("rejects %s", (_name, bad) => {
     expect(tradeSchema.safeParse(bad).success).toBe(false);
+  });
+
+  test("accepts picks from the later rounds, up to 257", () => {
+    expect(tradeSchema.safeParse({ ...body, cpuSends: [102, 257] }).success).toBe(true);
+  });
+});
+
+describe("tradePool", () => {
+  const offBoard = [
+    { overall: 120, teamId: "AAA" },
+    { overall: 130, teamId: "AAA" },
+  ];
+  // NYJ sends pick 5 (round 1) and gets two round-4 picks, which are not on the board.
+  const offer = { userTeamId: "NYJ", cpuTeamId: "AAA", userSends: [5], cpuSends: [120, 130] };
+
+  test("adds the off-board picks as unused, after the board", () => {
+    const pool = tradePool(rows, offBoard);
+    expect(pool).toHaveLength(rows.length + 2);
+    expect(pool[rows.length]).toEqual({ overall: 120, teamId: "AAA", prospectId: null });
+  });
+
+  test("lets a trade use an off-board pick, which the board alone does not know", () => {
+    expect(evaluateTrade(tradePool(rows, offBoard), ["NYJ"], "BEST_AVAILABLE", offer)).toMatchObject({ ok: true });
+    expect(evaluateTrade(rows, ["NYJ"], "BEST_AVAILABLE", offer)).toEqual({ ok: false, reason: "pick_unavailable" });
+  });
+
+  test("does not change the board it was given", () => {
+    tradePool(rows, offBoard);
+    expect(rows).toHaveLength(5);
   });
 });
 
