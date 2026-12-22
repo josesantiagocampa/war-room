@@ -71,6 +71,12 @@ export default function DraftBoard({
   const available = prospects.filter((prospect) => prospect.active && !taken.has(prospect.id));
   const prospectById = new Map(prospects.map((prospect) => [prospect.id, prospect]));
 
+  // A trade (yours or a CPU offer) changes who owns picks on and off the board, so both lists are replaced.
+  function replaceAll(nextPicks: BoardPick[], nextOffBoard: OffBoardPick[]) {
+    setPicks(nextPicks);
+    setOffBoard(nextOffBoard);
+  }
+
   // After a failed pick the board may be out of date (409), so it replaces its picks with the server's.
   async function reload() {
     try {
@@ -143,8 +149,9 @@ export default function DraftBoard({
             <CpuOffers
               mockId={mockId}
               picks={picks}
+              offBoard={offBoard}
               onClock={onClock}
-              onTraded={setPicks}
+              onTraded={replaceAll}
               onStale={reload}
             />
             <div className="mb-2">
@@ -155,10 +162,7 @@ export default function DraftBoard({
                 offBoard={offBoard}
                 userTeams={userTeams}
                 onClock={onClock}
-                onTraded={(nextPicks, nextOffBoard) => {
-                  setPicks(nextPicks);
-                  setOffBoard(nextOffBoard);
-                }}
+                onTraded={replaceAll}
                 onStale={reload}
               />
             </div>

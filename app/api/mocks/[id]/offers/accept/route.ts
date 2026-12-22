@@ -26,7 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { status, code, message, field } = result.error;
       return errorResponse(status, code, message, field);
     }
-    return Response.json({ picks: result.picks });
+    return Response.json({ picks: result.picks, offBoardPicks: result.offBoardPicks });
   } catch (error) {
     console.error("could not save the accepted offer", error);
     await reportError(error);

@@ -23,8 +23,12 @@ const player = (boardRank: number, position: Candidate["position"] = "CB"): Cand
 const hidden = (boardRank: number): Candidate => ({ ...player(boardRank), active: false });
 
 // One CPU team, AAA, that needs a cornerback and picks at 10 and 20.
-const offersFor = (prospects: Candidate[], aaaPicks = [10, 20], rows = board({ AAA: aaaPicks })) =>
-  cpuOffers(rows, userTeams, { AAA: team("CB") }, prospects);
+const offersFor = (
+  prospects: Candidate[],
+  aaaPicks = [10, 20],
+  rows = board({ AAA: aaaPicks }),
+  offBoard: { overall: number; teamId: string }[] = [],
+) => cpuOffers(rows, offBoard, userTeams, { AAA: team("CB") }, prospects);
 
 describe("withinReach", () => {
   test("allows fewer spots at the top of the draft than later", () => {
@@ -107,10 +111,38 @@ describe("what is offered", () => {
   });
 });
 
+describe("off-board picks (D54)", () => {
+  const late = (...overalls: number[]) => overalls.map((overall) => ({ overall, teamId: "AAA" }));
+
+  test("uses only board picks when they are enough", () => {
+    expect(offersFor([player(6)], [10, 20], undefined, late(101, 102))[0].cpuSends).toEqual([10, 20]);
+  });
+
+  test("tops the package up with off-board picks when board picks are not enough", () => {
+    // 10 and 30 are worth 393.8, short of your 428.5; the cheapest way past it adds the two cheaper picks.
+    const [offer] = offersFor([player(6)], [10, 30], undefined, late(101, 102, 103));
+    expect(offer.cpuSends).toEqual([10, 30, 102, 103]);
+    expect(offer.cpuGives).toBeCloseTo(451.7);
+  });
+
+  test("can call with one board pick left, when off-board picks make it a package", () => {
+    // Your pick 90 is worth 36.9. AAA's pick 95 (35.5) plus pick 120 (19.5) covers it.
+    const rows = board({ NYJ: [90], AAA: [95] });
+    const offers = cpuOffers(rows, late(120), userTeams, { AAA: team("CB") }, [player(91)]);
+    expect(offers.map((offer) => offer.cpuSends)).toEqual([[95, 120]]);
+  });
+
+  test("never offers a package of off-board picks alone", () => {
+    // 120 and 121 would cover the 36.9 by themselves, but AAA has no board pick left to anchor them.
+    const rows = board({ NYJ: [90] });
+    expect(cpuOffers(rows, late(120, 121, 122), userTeams, { AAA: team("CB") }, [player(91)])).toEqual([]);
+  });
+});
+
 describe("more than three callers", () => {
   const rows = board({ AAA: [10, 20], BBB: [11, 21], CCC: [12, 18], DDD: [13, 19] });
   const ids = (teams: Record<string, PickTeam>, prospects: Candidate[]) =>
-    cpuOffers(rows, userTeams, teams, prospects).map((offer) => offer.cpuTeamId);
+    cpuOffers(rows, [], userTeams, teams, prospects).map((offer) => offer.cpuTeamId);
 
   test("keeps the three biggest offers for the same player", () => {
     const teams = { AAA: team("CB"), BBB: team("CB"), CCC: team("CB"), DDD: team("CB") };

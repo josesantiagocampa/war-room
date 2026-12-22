@@ -425,7 +425,11 @@ export async function getOffers(
   return {
     ok: true,
     overall: current?.overall ?? null,
-    offers: await offerMessages(mockId, cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects), teams),
+    offers: await offerMessages(
+      mockId,
+      cpuOffers(mock.mockPicks, mock.offBoardPicks, mock.userTeams, teams, prospects),
+      teams,
+    ),
   };
 }
 
@@ -434,7 +438,7 @@ export async function getOffers(
 export async function acceptOffer(
   mockId: string,
   input: AcceptOfferBody,
-): Promise<{ ok: true; picks: BoardRow[] } | { ok: false; error: PickFailure }> {
+): Promise<{ ok: true; picks: BoardRow[]; offBoardPicks: OffBoardRow[] } | { ok: false; error: PickFailure }> {
   const mock = await findMockForTrade(mockId);
   if (!mock) return { ok: false, error: noMock };
 
@@ -442,7 +446,7 @@ export async function acceptOffer(
   if (!turn.ok) return turn;
 
   const { teams, prospects } = await loadDraftData();
-  const offer = findOffer(cpuOffers(mock.mockPicks, mock.userTeams, teams, prospects), input);
+  const offer = findOffer(cpuOffers(mock.mockPicks, mock.offBoardPicks, mock.userTeams, teams, prospects), input);
   if (!offer) {
     return { ok: false, error: { status: 409, code: "CONFLICT", message: "that offer is no longer on the table" } };
   }
@@ -458,8 +462,7 @@ export async function acceptOffer(
   });
   if (!saved) return { ok: false, error: rejectionToError("wrong_turn") };
 
-  // CPU offers only use board picks for now (D54), so the off-board picks have not changed.
-  return { ok: true, picks: saved.picks };
+  return { ok: true, ...saved };
 }
 
 // Grades for a finished draft, worked out on each view and not saved (D47). Null while any pick is empty.

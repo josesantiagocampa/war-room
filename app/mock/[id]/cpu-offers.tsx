@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api/errors";
 import type { OfferWithMessage } from "@/lib/llm/offer-messages";
 import type { CpuOffer } from "@/lib/trades/offers";
-import type { BoardPick } from "./draft-board";
+import type { BoardPick, OffBoardPick } from "./draft-board";
 
 // What POST /offers sends back: the offers, and the pick they are for.
 type OffersAnswer = { overall: number | null; offers: OfferWithMessage[] };
@@ -25,18 +25,25 @@ async function fetchOffers(mockId: string): Promise<OffersAnswer | null> {
 export default function CpuOffers({
   mockId,
   picks,
+  offBoard,
   onClock,
   onTraded,
   onStale,
 }: {
   mockId: string;
   picks: BoardPick[];
+  offBoard: OffBoardPick[];
   onClock: BoardPick;
-  onTraded: (picks: BoardPick[]) => void;
+  onTraded: (picks: BoardPick[], offBoard: OffBoardPick[]) => void;
   onStale: () => Promise<void>;
 }) {
   // Changes when any pick changes owner or player, which is when the offers have to be asked for again.
-  const boardKey = picks.map((pick) => `${pick.teamId}:${pick.prospectId ?? ""}`).join("|");
+  // Off-board owners count too (D54): the offers are built from them, and a trade of late picks alone
+  // leaves the board rows as they were.
+  const boardKey = [
+    ...picks.map((pick) => `${pick.teamId}:${pick.prospectId ?? ""}`),
+    ...offBoard.map((pick) => pick.teamId),
+  ].join("|");
   // A ref keeps its value between renders, and changing it does not redraw anything.
   const request = useRef<{ key: string; answer: Promise<OffersAnswer | null> } | null>(null);
   // The answer is stored with the board it belongs to, so offers for an older board are never shown.
@@ -67,8 +74,8 @@ export default function CpuOffers({
         body: JSON.stringify({ overall: onClock.overall, cpuTeamId: offer.cpuTeamId, cpuSends: offer.cpuSends }),
       });
       if (response.ok) {
-        const body = (await response.json()) as { picks: BoardPick[] };
-        onTraded(body.picks);
+        const body = (await response.json()) as { picks: BoardPick[]; offBoardPicks: OffBoardPick[] };
+        onTraded(body.picks, body.offBoardPicks);
       } else {
         const failure = (await response.json()) as ApiError;
         setError(failure.error.message);

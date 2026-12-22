@@ -54,9 +54,10 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | --- | --- | --- |
 | Prospect | id, name, position, school, boardRank, heightIn, weightLb, active | Seeded from `data/prospects.csv`. Never deleted. |
 | Team | id (abbreviation), persona, needs | Seeded from `data/teams.csv`. |
-| DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (100 picks, rounds 1-3). |
+| DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (257 picks, rounds 1-7). |
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
-| MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created. `teamId` changes on a trade. |
+| MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created (the rounds it drafts). `teamId` changes on a trade. |
+| OffBoardPick | mockId, overall, round, teamId | The later rounds the mock does not draft. They can be traded but never picked. |
 | Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer you make, and each CPU offer you accept. |
 | AiCall | mockId, purpose, model, outcome, durationMs, tokens | One per model call. Counted for the caps. No prompt or reply text. |
 | Grade (planned) | | Stored grades. |
@@ -79,8 +80,8 @@ The server runs CPU picks up to the user's next turn and saves them with the use
 Code decides what is allowed and which offers are made; the LLM speaks in character.
 
 - **Value model.** Every pick has points from the 2022 Rich Hill Draft Value Chart. A CPU team accepts if it receives at least 100% of the value it gives up (95% for trade-happy GMs).
-- **Rules.** 1 to 3 unused picks per side, and whoever receives the best pick must send at least 2.
-- **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 or 3 picks to move up. At most 3 teams call per pick, and the LLM only writes their messages.
+- **Rules.** 1 to 5 unused picks per side, from any of the seven rounds, and whoever receives the best pick must send at least 2.
+- **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, and adds later-round picks only when those are not enough. At most 3 teams call per pick, and the LLM only writes their messages.
 - **Counters (planned).** Code finds the smallest extra pick that makes an offer fair.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a template message as fallback. The draft never breaks because the model did.

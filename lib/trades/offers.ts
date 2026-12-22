@@ -47,9 +47,15 @@ function packages(picks: number[]): number[][] {
 }
 
 // The lowest-value package worth at least your pick and at most `MAX_OVERPAY` times it, or null.
-function cheapestPackage(later: number[], price: number): { sends: number[]; value: number } | null {
+// With `anchors`, a package must also contain at least one of those picks.
+function cheapestPackage(
+  later: number[],
+  price: number,
+  anchors?: Set<number>,
+): { sends: number[]; value: number } | null {
   let cheapest: { sends: number[]; value: number } | null = null;
   for (const sends of packages(later)) {
+    if (anchors && !sends.some((overall) => anchors.has(overall))) continue;
     const value = sends.reduce((sum, overall) => sum + pickValue(overall), 0);
     // The tiny margins stop floating-point rounding from dropping a package exactly on a limit.
     if (value + 1e-9 < price || value > MAX_OVERPAY * price + 1e-9) continue;
@@ -58,8 +64,11 @@ function cheapestPackage(later: number[], price: number): { sends: number[]; val
   return cheapest;
 }
 
+// `offBoard` holds the picks from rounds the mock does not draft (D54). They only top a package up:
+// a team is asked for them after its board picks, and never offers a package made of them alone.
 export function cpuOffers(
   picks: PickRow[],
+  offBoard: { overall: number; teamId: string }[],
   userTeams: string[],
   teams: Record<string, PickTeam>,
   prospects: Candidate[],
@@ -79,13 +88,19 @@ export function cpuOffers(
     const own = ordered.filter((pick) => pick.teamId === teamId);
     // Unused picks after the one on the clock, earliest first.
     const later = own.filter((p) => p.prospectId === null && p.overall > current.overall).map((p) => p.overall);
-    if (later.length < 2) return [];
+    // Off-board picks all come after the board, so they are "later" too. A team needs a board pick to
+    // anchor the package, and two picks in all.
+    const laterOffBoard = offBoard.filter((p) => p.teamId === teamId).map((p) => p.overall);
+    if (later.length < 1 || later.length + laterOffBoard.length < 2) return [];
 
     const needs = remainingNeeds(team.needs, own.map((p) => p.prospectId), prospects);
     const rank = targetRank(needs, available, current.overall, later[0]);
     if (rank === null) return [];
 
-    const found = cheapestPackage(later, price);
+    // Tier 1: board picks only. Tier 2, only if tier 1 finds nothing: add the off-board picks, with at
+    // least one board pick in the package.
+    const found =
+      cheapestPackage(later, price) ?? cheapestPackage([...later, ...laterOffBoard], price, new Set(later));
     if (!found) return [];
 
     const offer: CpuOffer = {
