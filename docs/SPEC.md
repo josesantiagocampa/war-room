@@ -23,7 +23,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 | AI | Anthropic API, Claude Haiku 5.5 with structured JSON output |
 | Tests | Vitest, plus a Playwright test of a full draft against a separate database branch (D51); a second flow is planned |
 | CI/CD | GitHub Actions and Vercel |
-| Errors (planned) | Sentry and structured server logs |
+| Errors | Sentry for server and browser errors, with no user data (D53); structured server logs are planned |
 
 ## Core user flows
 
