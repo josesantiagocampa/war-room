@@ -1,5 +1,6 @@
 import type { Persona } from "@/generated/prisma/enums";
 import type { PickRow } from "@/lib/mock-pick";
+import { FUTURE_DISCOUNT, futureInfo, ROUND_ENDS } from "@/lib/trades/future-picks";
 
 // "2022 Rich Hill Draft Value Chart", picks 1 to 257, typed from the chart image Jose supplied
 // (D45, extended to pick 256 in D54). The image stops at 256, so 257 repeats 0.9. Index 0 is pick 1.
@@ -66,7 +67,24 @@ export type TradeResult =
   | { ok: false; reason: TradeRejection }
   | { ok: true; accepted: boolean; cpuReceives: number; cpuGives: number };
 
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+// A future pick has no slot yet, so it is worth the middle pick of its round (D55). Computed once,
+// when the file loads: `ROUND_ENDS` gives each round's first and last pick on the chart.
+const ROUND_MEDIANS = ROUND_ENDS.map((end, i) => median(PICK_VALUES.slice(i === 0 ? 0 : ROUND_ENDS[i - 1], end)));
+
+// Is this a pick that exists: one of the 257 picks of 2027, or a pick of a future year?
+export function isKnownPick(overall: number): boolean {
+  return futureInfo(overall) !== null || (Number.isInteger(overall) && overall >= 1 && overall <= PICK_VALUES.length);
+}
+
 export function pickValue(overall: number): number {
+  const future = futureInfo(overall);
+  if (future) return ROUND_MEDIANS[future.round - 1] * FUTURE_DISCOUNT[future.year];
   const value = PICK_VALUES[overall - 1];
   if (value === undefined) throw new Error(`no trade value for pick ${overall}`);
   return value;
@@ -107,10 +125,14 @@ export function evaluateTrade(
     return { ok: false, reason: "pick_unavailable" };
   }
 
-  // Whoever receives the best (lowest) pick is moving up, and has to send at least two picks for it.
-  const userMovesUp = Math.min(...cpuSends) < Math.min(...userSends);
-  const sentToMoveUp = userMovesUp ? userSends : cpuSends;
-  if (sentToMoveUp.length < 2) return { ok: false, reason: "needs_more_picks" };
+  // Whoever receives the single most valuable pick is moving up, and has to send at least two picks for
+  // it. Judged by value and not by pick number: a 2028 round 1 has a large number but is worth more
+  // than most of 2027's round 2. Equal best values mean nobody is moving up, so no extra pick is asked.
+  const bestValue = (overalls: number[]) => Math.max(...overalls.map(pickValue));
+  const userGetsBest = bestValue(cpuSends) > bestValue(userSends);
+  const cpuGetsBest = bestValue(userSends) > bestValue(cpuSends);
+  const sentToMoveUp = userGetsBest ? userSends : cpuGetsBest ? cpuSends : null;
+  if (sentToMoveUp && sentToMoveUp.length < 2) return { ok: false, reason: "needs_more_picks" };
 
   const cpuReceives = totalValue(userSends);
   const cpuGives = totalValue(cpuSends);

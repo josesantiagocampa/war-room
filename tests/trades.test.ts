@@ -1,10 +1,14 @@
 import { describe, expect, test } from "vitest";
 import type { PickRow } from "@/lib/mock-pick";
-import { evaluateTrade, PICK_VALUES, pickValue, type TradeOffer } from "@/lib/trades/trades";
+import { evaluateTrade, isKnownPick, PICK_VALUES, pickValue, type TradeOffer } from "@/lib/trades/trades";
 
-// NYJ is the user's team, AAA is a CPU team. Pick 5 has already been used.
+// NYJ is the user's team, AAA is a CPU team. Pick 5 has already been used. 1001 and 1002 are 2028
+// round 1 picks and 1033 is a 2028 round 2 pick (futures are numbered from 1001, see future-picks.ts).
 const userTeams = ["NYJ"];
 const picks: PickRow[] = [
+  { overall: 1001, teamId: "AAA", prospectId: null },
+  { overall: 1002, teamId: "NYJ", prospectId: null },
+  { overall: 1033, teamId: "NYJ", prospectId: null },
   { overall: 5, teamId: "AAA", prospectId: "p1" },
   { overall: 10, teamId: "NYJ", prospectId: null },
   { overall: 20, teamId: "AAA", prospectId: null },
@@ -48,6 +52,34 @@ describe("the value chart", () => {
   });
 });
 
+describe("future picks", () => {
+  test("a round's picks are worth the middle of that round on the chart, times 0.9 for 2028", () => {
+    // Round 1 is picks 1 to 32; the middle two are pick 16 (213.7) and pick 17 (205.3).
+    expect(pickValue(1001)).toBeCloseTo(0.9 * 209.5, 6);
+    expect(pickValue(1032)).toBe(pickValue(1001));
+    expect(pickValue(1033)).toBeLessThan(pickValue(1032));
+  });
+
+  test("a 2029 pick is worth 0.9 times the same 2028 pick", () => {
+    expect(pickValue(2001)).toBeCloseTo(0.9 * pickValue(1001), 6);
+    expect(pickValue(2224)).toBeCloseTo(0.9 * pickValue(1224), 6);
+  });
+
+  test("a 2028 round 1 pick lands between 2027 picks 19 and 20", () => {
+    expect(pickValue(1001)).toBeLessThan(pickValue(19));
+    expect(pickValue(1001)).toBeGreaterThan(pickValue(20));
+  });
+
+  test("isKnownPick accepts 1 to 257 and the future numbers, nothing else", () => {
+    for (const overall of [1, 257, 1001, 1224, 2001, 2224]) expect(isKnownPick(overall)).toBe(true);
+    for (const overall of [0, 258, 1000, 1225, 2225, 3001, 1.5]) expect(isKnownPick(overall)).toBe(false);
+  });
+
+  test("pickValue throws for a number that is no pick", () => {
+    expect(() => pickValue(1225)).toThrow();
+  });
+});
+
 describe("evaluateTrade", () => {
   test("accepts an offer that favors the CPU team, and reports both totals", () => {
     expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([35, 40], [20]))).toEqual({
@@ -74,8 +106,35 @@ describe("evaluateTrade", () => {
     expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([10], [20, 33]))).toMatchObject({ ok: true });
   });
 
+  test("can trade a future pick for two picks that add up to its value", () => {
+    // 35 and 40 are worth 203.2; the 2028 round 1 pick is worth about 188.6.
+    expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([35, 40], [1001]))).toMatchObject({
+      ok: true,
+      accepted: true,
+    });
+  });
+
+  // The moving-up rule goes by value. By pick number, 20 would look like the best pick here.
+  test("whoever gets the most valuable pick is the one moving up, even if its number is large", () => {
+    // The CPU team gets the 2028 round 1 pick (188.6, better than pick 20 at 182.1) and sends two picks.
+    expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([1002], [20, 33]))).toMatchObject({ ok: true });
+    // The same pick for a single pick from the CPU team: it would be moving up with one pick.
+    expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([1002], [33]))).toEqual({
+      ok: false,
+      reason: "needs_more_picks",
+    });
+  });
+
+  test("equal best values mean nobody is moving up, so one pick each is fine", () => {
+    expect(evaluateTrade(picks, userTeams, "BEST_AVAILABLE", offer([1002], [1001]))).toMatchObject({
+      ok: true,
+      accepted: true,
+    });
+  });
+
   test.each([
     ["an empty side", offer([], [20]), "bad_size"],
+    ["a future pick the CPU team does not own", offer([35, 40], [1002]), "pick_unavailable"],
     ["six picks on one side", offer([35, 40, 41, 42, 58, 59], [20]), "bad_size"],
     ["the same pick twice", offer([40, 40], [20]), "duplicate_pick"],
     ["a team that is not the user's", { ...offer([10], [20]), userTeamId: "BBB" }, "not_your_team"],
