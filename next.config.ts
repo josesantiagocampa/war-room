@@ -11,5 +11,7 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(nextConfig, {
   silent: true, // no Sentry output in the build log
   telemetry: false, // do not send build statistics to Sentry
-  sourcemaps: { disable: true }, // step 3 turns the upload on
+  // Source maps: with SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT set (Vercel only), the build
+  // uploads them so Sentry can show our TypeScript lines, then deletes the client copies so
+  // visitors cannot download them. Without the token (local, CI) the upload is skipped.
 });
