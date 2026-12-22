@@ -230,6 +230,8 @@ export type ProposeTradeResult =
       gmMessage: string;
       // Every row of the mock, so the board can simply replace what it has.
       picks: { overall: number; round: number; teamId: string; prospectId: string | null }[];
+      // The same for the picks off the board, because a trade can move those too (D54).
+      offBoardPicks: OffBoardRow[];
     }
   | { ok: false; error: PickFailure };
 
@@ -242,7 +244,7 @@ function findMockForTrade(mockId: string) {
       temp: true,
       userTeams: true,
       mockPicks: { select: { overall: true, round: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
-      offBoardPicks: { select: { overall: true, teamId: true }, orderBy: { overall: "asc" } },
+      offBoardPicks: { select: { overall: true, round: true, teamId: true }, orderBy: { overall: "asc" } },
     },
   });
 }
@@ -251,6 +253,7 @@ function findMockForTrade(mockId: string) {
 // returns, `Awaited` unwraps the promise, and `NonNullable` removes the "not found" null.
 type TradeMock = NonNullable<Awaited<ReturnType<typeof findMockForTrade>>>;
 type BoardRow = TradeMock["mockPicks"][number];
+type OffBoardRow = TradeMock["offBoardPicks"][number];
 
 const noMock: PickFailure = { status: 404, code: "NOT_FOUND", message: "no mock with that id" };
 
@@ -266,8 +269,8 @@ function userPickOnClock(
 }
 
 // Saves a judged offer: the `Trade` row and, if accepted, the moved picks and the CPU picks that
-// follow, all in one transaction (D42). Returns every row of the mock, or null if another request
-// got there first. Used for your offers (D46) and for CPU offers (D49).
+// follow, all in one transaction (D42). Returns every row of the mock (board and off-board), or null
+// if another request got there first. Used for your offers (D46) and for CPU offers (D49).
 async function saveTrade({
   mockId,
   mock,
@@ -284,7 +287,7 @@ async function saveTrade({
   accepted: boolean;
   cpuReceives: number;
   cpuGives: number;
-}): Promise<BoardRow[] | null> {
+}): Promise<{ picks: BoardRow[]; offBoardPicks: OffBoardRow[] } | null> {
   // Named one by one, so extra fields on `offer` (such as `overall`) are never written to the database.
   const { userTeamId, cpuTeamId, userSends, cpuSends } = offer;
   const offBoard = new Set(mock.offBoardPicks.map((pick) => pick.overall));
@@ -361,7 +364,10 @@ async function saveTrade({
   }
 
   const filled = new Map(fresh.map((pick) => [pick.overall, pick.prospectId]));
-  return picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId }));
+  return {
+    picks: picks.map((pick) => ({ ...pick, prospectId: filled.get(pick.overall) ?? pick.prospectId })),
+    offBoardPicks: accepted ? applyTrade(mock.offBoardPicks, offer) : mock.offBoardPicks,
+  };
 }
 
 // Judges your trade offer and, if the CPU team accepts, moves the picks (D46).
@@ -381,7 +387,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
   if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
   const { accepted, cpuReceives, cpuGives } = result;
 
-  const picks = await saveTrade({
+  const saved = await saveTrade({
     mockId,
     mock,
     current: turn.current,
@@ -390,7 +396,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     cpuReceives,
     cpuGives,
   });
-  if (!picks) return { ok: false, error: rejectionToError("wrong_turn") };
+  if (!saved) return { ok: false, error: rejectionToError("wrong_turn") };
 
   // After the transaction on purpose: a slow model must not hold the row lock. The trade is saved
   // by now, which is why nothing below may throw (D48).
@@ -403,7 +409,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     cpuGives,
   });
 
-  return { ok: true, accepted, cpuReceives, cpuGives, gmMessage, picks };
+  return { ok: true, accepted, cpuReceives, cpuGives, gmMessage, ...saved };
 }
 
 // The CPU offers for the pick you are on the clock with, worked out on each request (D49).
@@ -441,7 +447,7 @@ export async function acceptOffer(
     return { ok: false, error: { status: 409, code: "CONFLICT", message: "that offer is no longer on the table" } };
   }
 
-  const picks = await saveTrade({
+  const saved = await saveTrade({
     mockId,
     mock,
     current: turn.current,
@@ -450,9 +456,10 @@ export async function acceptOffer(
     cpuReceives: offer.cpuReceives,
     cpuGives: offer.cpuGives,
   });
-  if (!picks) return { ok: false, error: rejectionToError("wrong_turn") };
+  if (!saved) return { ok: false, error: rejectionToError("wrong_turn") };
 
-  return { ok: true, picks };
+  // CPU offers only use board picks for now (D54), so the off-board picks have not changed.
+  return { ok: true, picks: saved.picks };
 }
 
 // Grades for a finished draft, worked out on each view and not saved (D47). Null while any pick is empty.
@@ -494,6 +501,8 @@ export async function getMock(id: string) {
         select: { overall: true, round: true, teamId: true, prospectId: true },
         orderBy: { overall: "asc" },
       },
+      // Picks in the rounds the mock does not draft: they sit off the board but can be traded (D54).
+      offBoardPicks: { select: { overall: true, round: true, teamId: true }, orderBy: { overall: "asc" } },
     },
   });
 }

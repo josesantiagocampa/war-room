@@ -8,6 +8,9 @@ import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
 export type BoardPick = { overall: number; round: number; teamId: string; prospectId: string | null };
+// A pick in a round this mock does not draft (D54). It is not on the board, but it can be traded, so
+// the board keeps who owns it. There is no `prospectId`: nobody is ever picked there in this mock.
+export type OffBoardPick = { overall: number; round: number; teamId: string };
 // `prospects` includes hidden players (`active` false) so their picks still show a name (D43).
 export type BoardProspect = {
   id: string;
@@ -38,17 +41,22 @@ export default function DraftBoard({
   mockId,
   userTeams,
   initialPicks,
+  initialOffBoard,
   prospects,
 }: {
   mockId: string;
   userTeams: string[];
   initialPicks: BoardPick[];
+  initialOffBoard: OffBoardPick[];
   prospects: BoardProspect[];
 }) {
   // The only draft state (D41). `initialPicks` is read once, on the first render; after that this board
   // owns `picks` and updates it from the server's answers.
   const router = useRouter();
   const [picks, setPicks] = useState(initialPicks);
+  // Separate from `picks` on purpose: "the pick on the clock" is the first board row with no player,
+  // and an off-board row has none, so mixing them in would put round 4 on the clock.
+  const [offBoard, setOffBoard] = useState(initialOffBoard);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,8 +76,9 @@ export default function DraftBoard({
     try {
       const response = await fetch(`/api/mocks/${mockId}`);
       if (!response.ok) return;
-      const body = (await response.json()) as { picks: BoardPick[] };
+      const body = (await response.json()) as { picks: BoardPick[]; offBoardPicks: OffBoardPick[] };
       setPicks(body.picks);
+      setOffBoard(body.offBoardPicks);
       if (body.picks.every((pick) => pick.prospectId !== null)) router.refresh();
     } catch {
       // Still offline: the error message already on screen is the useful one.
@@ -143,9 +152,13 @@ export default function DraftBoard({
               <TradeDialog
                 mockId={mockId}
                 picks={picks}
+                offBoard={offBoard}
                 userTeams={userTeams}
                 onClock={onClock}
-                onTraded={setPicks}
+                onTraded={(nextPicks, nextOffBoard) => {
+                  setPicks(nextPicks);
+                  setOffBoard(nextOffBoard);
+                }}
                 onStale={reload}
               />
             </div>

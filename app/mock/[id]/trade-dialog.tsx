@@ -5,16 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { ApiError } from "@/lib/api/errors";
 import { MAX_PICKS_PER_SIDE, pickValue } from "@/lib/trades/trades";
-import type { BoardPick } from "./draft-board";
+import type { BoardPick, OffBoardPick } from "./draft-board";
 
 // What POST /trades sends back for a legal offer.
-type TradeAnswer = { accepted: boolean; gmMessage: string; picks: BoardPick[] };
+type TradeAnswer = { accepted: boolean; gmMessage: string; picks: BoardPick[]; offBoardPicks: OffBoardPick[] };
+
+// What the dialog needs to list a pick. Both kinds of row have these three fields, so one list holds both.
+type Tradable = { overall: number; round: number; teamId: string };
 
 const total = (overalls: number[]) => overalls.reduce((sum, overall) => sum + pickValue(overall), 0);
 
 export default function TradeDialog({
   mockId,
   picks,
+  offBoard,
   userTeams,
   onClock,
   onTraded,
@@ -22,9 +26,10 @@ export default function TradeDialog({
 }: {
   mockId: string;
   picks: BoardPick[];
+  offBoard: OffBoardPick[];
   userTeams: string[];
   onClock: BoardPick;
-  onTraded: (picks: BoardPick[]) => void;
+  onTraded: (picks: BoardPick[], offBoard: OffBoardPick[]) => void;
   onStale: () => Promise<void>;
 }) {
   // Only what you have chosen is state. The pick lists and totals are worked out from it on each render.
@@ -36,7 +41,10 @@ export default function TradeDialog({
   // `text` is the verdict or an error; `quote` is the CPU GM's reply. One state, so both clear together.
   const [message, setMessage] = useState<{ text: string; quote?: string } | null>(null);
 
-  const unused = picks.filter((pick) => pick.prospectId === null);
+  // Board picks nobody has used yet, then the off-board ones (never used), in pick order.
+  const unused: Tradable[] = [...picks.filter((pick) => pick.prospectId === null), ...offBoard].sort(
+    (a, b) => a.overall - b.overall,
+  );
   const cpuTeams = [...new Set(unused.map((pick) => pick.teamId))].filter((id) => !userTeams.includes(id)).sort();
   const picksOf = (teamId: string) => unused.filter((pick) => pick.teamId === teamId);
 
@@ -60,7 +68,7 @@ export default function TradeDialog({
       if (response.ok) {
         const answer = (await response.json()) as TradeAnswer;
         if (answer.accepted) {
-          onTraded(answer.picks);
+          onTraded(answer.picks, answer.offBoardPicks);
           // The traded picks changed hands, so the ticked boxes no longer mean anything.
           setUserSends([]);
           setCpuSends([]);
@@ -80,7 +88,7 @@ export default function TradeDialog({
   }
 
   // One side of the offer: a checkbox per pick, with its chart value and the side's total.
-  function side(title: string, owned: BoardPick[], chosen: number[], setChosen: (next: number[]) => void) {
+  function side(title: string, owned: Tradable[], chosen: number[], setChosen: (next: number[]) => void) {
     return (
       <div>
         <h3 className="font-semibold">{title}</h3>
@@ -116,7 +124,8 @@ export default function TradeDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogTitle>Propose a trade</DialogTitle>
         <DialogDescription>
-          Choose up to {MAX_PICKS_PER_SIDE} picks a side. Whoever gets the best pick has to send at least 2.
+          Choose up to {MAX_PICKS_PER_SIDE} picks a side. Whoever gets the best pick has to send at least 2. Picks
+          from later rounds can be traded too, even if this mock does not draft them.
         </DialogDescription>
 
         <div className="flex flex-wrap gap-4">

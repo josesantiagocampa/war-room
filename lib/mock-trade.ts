@@ -35,8 +35,9 @@ export function findOffer<T extends TradeOffer>(offers: T[], body: AcceptOfferBo
 }
 
 // The board after an accepted trade: the traded rows change owner, everything else is returned as it is.
-// `<T extends PickRow>` is a generic: whatever extra fields the rows have (such as `round`) are kept.
-export function applyTrade<T extends PickRow>(picks: T[], offer: TradeOffer): T[] {
+// `<T extends ...>` is a generic: whatever extra fields the rows have (such as `round`) are kept. It only
+// needs a pick number and an owner, so board rows and off-board rows both fit (D54).
+export function applyTrade<T extends { overall: number; teamId: string }>(picks: T[], offer: TradeOffer): T[] {
   return picks.map((pick) => {
     if (offer.userSends.includes(pick.overall)) return { ...pick, teamId: offer.cpuTeamId };
     if (offer.cpuSends.includes(pick.overall)) return { ...pick, teamId: offer.userTeamId };

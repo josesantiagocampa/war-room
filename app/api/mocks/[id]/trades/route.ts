@@ -26,8 +26,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { status, code, message, field } = result.error;
       return errorResponse(status, code, message, field);
     }
-    const { accepted, cpuReceives, cpuGives, gmMessage, picks } = result;
-    return Response.json({ accepted, cpuReceives, cpuGives, gmMessage, picks });
+    const { accepted, cpuReceives, cpuGives, gmMessage, picks, offBoardPicks } = result;
+    return Response.json({ accepted, cpuReceives, cpuGives, gmMessage, picks, offBoardPicks });
   } catch (error) {
     console.error("could not save trade", error);
     await reportError(error);

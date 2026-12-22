@@ -26,6 +26,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         mockId={mock.id}
         userTeams={mock.userTeams}
         initialPicks={mock.mockPicks}
+        initialOffBoard={mock.offBoardPicks}
         // Everything in props is sent to the browser, so only the fields the board shows go across
         // (no height or weight). `getAllProspects` already sorts best-ranked first.
         prospects={prospects.map((p) => ({
