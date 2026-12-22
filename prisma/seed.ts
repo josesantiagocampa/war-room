@@ -56,11 +56,15 @@ type ProspectRow = z.infer<typeof prospectRow>;
 type TeamRow = z.infer<typeof teamRow>;
 type SlotRow = z.infer<typeof slotRow>;
 
-// The CSV has no round column (D24); the round follows from the pick number.
+// The CSV has no round column (D24); the round follows from the pick number. Each entry is the
+// last pick of that round in the 2027 order (round 1 ends at 32, round 7 at 257). Compensatory
+// picks can move these numbers, so the check in validateData stops a mismatch from slipping by.
+const ROUND_ENDS = [32, 64, 100, 137, 180, 221, 257];
+
 function roundOf(overall: number): number {
-  if (overall <= 32) return 1;
-  if (overall <= 64) return 2;
-  return 3;
+  const index = ROUND_ENDS.findIndex((end) => overall <= end);
+  if (index === -1) throw new Error(`draft-order.csv: pick ${overall} is past the last round.`);
+  return index + 1;
 }
 
 // --- Reading ----------------------------------------------------------------------------
@@ -118,6 +122,20 @@ function validateData(teams: TeamRow[], prospects: ProspectRow[], slots: SlotRow
   assertUnique(teams, (t) => t.id, "teams.csv");
   assertUnique(prospects, (p) => p.id, "prospects.csv");
   assertUnique(slots, (s) => s.overall, "draft-order.csv");
+
+  // Unique numbers plus "the count equals the last number" means no gaps: 1 to 257 exactly.
+  const lastPick = ROUND_ENDS[ROUND_ENDS.length - 1];
+  if (slots.length !== lastPick || Math.max(...slots.map((s) => s.overall)) !== lastPick) {
+    throw new Error(`draft-order.csv: expected picks 1 to ${lastPick}, found ${slots.length} rows.`);
+  }
+
+  // The foreign key would also catch an unknown team, but only halfway through writing.
+  const teamIds = new Set(teams.map((t) => t.id));
+  for (const slot of slots) {
+    if (!teamIds.has(slot.team)) {
+      throw new Error(`draft-order.csv: pick ${slot.overall} has unknown team ${slot.team}.`);
+    }
+  }
 }
 
 // --- Writing ----------------------------------------------------------------------------

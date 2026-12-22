@@ -45,13 +45,14 @@ model Prospect {
 }
 
 model Team {
-  id         String      @id
-  persona    Persona
-  needs      Position[]
-  draftSlots DraftSlot[]
-  mockPicks  MockPick[]
-  tradesAsUser Trade[] @relation("userTrades")
-  tradesAsCpu  Trade[] @relation("cpuTrades")
+  id            String         @id
+  persona       Persona
+  needs         Position[]
+  draftSlots    DraftSlot[]
+  mockPicks     MockPick[]
+  offBoardPicks OffBoardPick[]
+  tradesAsUser  Trade[]        @relation("userTrades")
+  tradesAsCpu   Trade[]        @relation("cpuTrades")
 }
 
 model DraftSlot {
@@ -63,16 +64,17 @@ model DraftSlot {
 }
 
 model Mock {
-  id          String     @id @default(uuid())
-  createdAt   DateTime   @default(now())
-  rounds      Int
-  temp        Float
-  userTeams   String[]
-  seed        Int
-  orderAsOf   DateTime
-  mockPicks   MockPick[]
-  trades      Trade[]
-  aiCalls     AiCall[]
+  id            String         @id @default(uuid())
+  createdAt     DateTime       @default(now())
+  rounds        Int
+  temp          Float
+  userTeams     String[]
+  seed          Int
+  orderAsOf     DateTime
+  mockPicks     MockPick[]
+  offBoardPicks OffBoardPick[]
+  trades        Trade[]
+  aiCalls       AiCall[]
 }
 
 model MockPick {
@@ -88,13 +90,27 @@ model MockPick {
   @@id([mockId, overall])
 }
 
+// A 2027 pick in a round the mock does not draft (a 3-round mock still has rounds 4 to 7). It sits
+// off the board but can be traded, so each mock copies its own rows, the same as MockPick. No
+// prospect: nobody is picked here.
+model OffBoardPick {
+  overall Int
+  mockId  String
+  mock    Mock   @relation(fields: [mockId], references: [id])
+  round   Int
+  teamId  String
+  team    Team   @relation(fields: [teamId], references: [id])
+
+  @@id([mockId, overall])
+}
+
 // Every legal offer is saved, accepted or not (D46). `userSends` and `cpuSends` are overall pick numbers.
 model Trade {
   id          String   @id @default(uuid())
   createdAt   DateTime @default(now())
   mockId      String
   mock        Mock     @relation(fields: [mockId], references: [id])
-  atOverall   Int      // the pick on the clock when the offer was made
+  atOverall   Int // the pick on the clock when the offer was made
   userTeamId  String
   userTeam    Team     @relation("userTrades", fields: [userTeamId], references: [id])
   cpuTeamId   String
@@ -123,7 +139,7 @@ model AiCall {
   createdAt    DateTime  @default(now())
   mockId       String
   mock         Mock      @relation(fields: [mockId], references: [id])
-  purpose      String    // which feature asked, such as "trade_reply"
+  purpose      String // which feature asked, such as "trade_reply"
   model        String
   outcome      AiOutcome @default(PENDING)
   durationMs   Int?
