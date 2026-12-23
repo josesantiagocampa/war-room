@@ -4,12 +4,21 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { ApiError } from "@/lib/api/errors";
-import { futureInfo } from "@/lib/trades/future-picks";
+import { futureInfo, pickName } from "@/lib/trades/future-picks";
 import { MAX_PICKS_PER_SIDE, pickValue } from "@/lib/trades/trades";
 import type { BoardPick, OffBoardPick } from "./draft-board";
 
-// What POST /trades sends back for a legal offer.
-type TradeAnswer = { accepted: boolean; gmMessage: string; picks: BoardPick[]; offBoardPicks: OffBoardPick[] };
+// The one extra pick a CPU team asks for after declining, and your side of the offer with it added (D56).
+type Counter = { extraPick: number; userSends: number[] };
+
+// What POST /trades sends back for a legal offer. `counter` is null when the offer was accepted or no pick would do.
+type TradeAnswer = {
+  accepted: boolean;
+  gmMessage: string;
+  counter: Counter | null;
+  picks: BoardPick[];
+  offBoardPicks: OffBoardPick[];
+};
 
 // What the dialog needs to list a pick. Both kinds of row have the first three fields, so one list holds
 // both. The `?` makes `originalTeamId` optional: board rows do not have it at all.
@@ -49,8 +58,9 @@ export default function TradeDialog({
   const [userSends, setUserSends] = useState<number[]>([]);
   const [cpuSends, setCpuSends] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  // `text` is the verdict or an error; `quote` is the CPU GM's reply. One state, so both clear together.
-  const [message, setMessage] = useState<{ text: string; quote?: string } | null>(null);
+  // `text` is the verdict or an error; `quote` is the CPU GM's reply; `counter` is what the CPU would accept
+  // instead. One state, so all three clear together whenever you change the offer.
+  const [message, setMessage] = useState<{ text: string; quote?: string; counter?: Counter } | null>(null);
 
   // Board picks nobody has used yet, then the off-board ones (never used), in pick order.
   const unused: Tradable[] = [...picks.filter((pick) => pick.prospectId === null), ...offBoard].sort(
@@ -67,14 +77,16 @@ export default function TradeDialog({
     setMessage(null);
   }
 
-  async function send() {
+  // `sends` replaces the ticked picks on your side. "Accept counter" uses it: it sends the countered offer
+  // right away, without waiting for the new state to be drawn.
+  async function send(sends: number[] = userSends) {
     setSubmitting(true);
     setMessage(null);
     try {
       const response = await fetch(`/api/mocks/${mockId}/trades`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ overall: onClock.overall, userTeamId, cpuTeamId, userSends, cpuSends }),
+        body: JSON.stringify({ overall: onClock.overall, userTeamId, cpuTeamId, userSends: sends, cpuSends }),
       });
       if (response.ok) {
         const answer = (await response.json()) as TradeAnswer;
@@ -85,7 +97,11 @@ export default function TradeDialog({
           setCpuSends([]);
           setMessage({ text: `${cpuTeamId} accepted the trade.`, quote: answer.gmMessage });
         } else {
-          setMessage({ text: `${cpuTeamId} declined the offer.`, quote: answer.gmMessage });
+          setMessage({
+            text: `${cpuTeamId} declined the offer.`,
+            quote: answer.gmMessage,
+            counter: answer.counter ?? undefined,
+          });
         }
       } else {
         const failure = (await response.json()) as ApiError;
@@ -96,6 +112,19 @@ export default function TradeDialog({
       setMessage({ text: "could not reach the server, please try again" });
     }
     setSubmitting(false);
+  }
+
+  // The counter's pick as the list shows it ("Pick 70 (round 3)"). It is one of your unused picks, so it is
+  // found in `unused`; `pickName` is only a fallback if the list changed under it.
+  const counter = message?.counter;
+  const counterRow = counter && unused.find((pick) => pick.overall === counter.extraPick);
+  const counterLabel = counter && (counterRow ? pickLabel(counterRow) : pickName(counter.extraPick));
+
+  // Ticks the extra pick and sends the countered offer. It goes through the same endpoint as any offer,
+  // so the server judges it again from scratch: nothing here decides that the CPU says yes.
+  function acceptCounter(counter: Counter) {
+    setUserSends(counter.userSends);
+    send(counter.userSends);
   }
 
   // One side of the offer: a checkbox per pick, with its chart value and the side's total.
@@ -186,13 +215,24 @@ export default function TradeDialog({
           )}
         </div>
 
-        <Button onClick={send} disabled={submitting || userSends.length === 0 || cpuSends.length === 0}>
+        {/* An arrow function, so a click does not pass the click event in as the list of picks. */}
+        <Button onClick={() => send()} disabled={submitting || userSends.length === 0 || cpuSends.length === 0}>
           {submitting ? "Sending..." : "Send offer"}
         </Button>
         {message && (
           <div role="status">
             <p>{message.text}</p>
             {message.quote && <blockquote className="mt-1 border-l-2 pl-2 italic">{message.quote}</blockquote>}
+            {counter && (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <p>
+                  {cpuTeamId} would accept if you also add {counterLabel} ({pickValue(counter.extraPick).toFixed(1)}).
+                </p>
+                <Button variant="outline" size="sm" onClick={() => acceptCounter(counter)} disabled={submitting}>
+                  Accept counter
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </DialogContent>
