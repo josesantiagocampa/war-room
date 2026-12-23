@@ -57,7 +57,8 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (257 picks, rounds 1-7). |
 | Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created (the rounds it drafts). `teamId` changes on a trade. |
-| OffBoardPick | mockId, overall, round, teamId | The later rounds the mock does not draft. They can be traded but never picked. |
+| FutureSlot | overall, round, originalTeamId, teamId, asOf | Template of the 2028 and 2029 picks (224 a year), seeded from `data/future-picks.csv`. `overall` is a made-up number: 1001 to 1224 for 2028, 2001 to 2224 for 2029. |
+| OffBoardPick | mockId, overall, round, teamId, originalTeamId | Picks that are not on the board: the later 2027 rounds the mock does not draft, and every 2028 and 2029 pick (copied from FutureSlot). They can be traded but never picked. |
 | Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer you make, and each CPU offer you accept. |
 | AiCall | mockId, purpose, model, outcome, durationMs, tokens | One per model call. Counted for the caps. No prompt or reply text. |
 | Grade (planned) | | Stored grades. |
@@ -80,8 +81,9 @@ The server runs CPU picks up to the user's next turn and saves them with the use
 Code decides what is allowed and which offers are made; the LLM speaks in character.
 
 - **Value model.** Every pick has points from the 2022 Rich Hill Draft Value Chart. A CPU team accepts if it receives at least 100% of the value it gives up (95% for trade-happy GMs).
-- **Rules.** 1 to 5 unused picks per side, from any of the seven rounds, and whoever receives the best pick must send at least 2.
-- **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, and adds later-round picks only when those are not enough. At most 3 teams call per pick, and the LLM only writes their messages.
+- **Future picks.** The 2028 and 2029 picks can be traded too. A future pick is worth the median chart value of its round, times 0.9 (2028) or 0.81 (2029).
+- **Rules.** 1 to 5 unused picks per side, from any of the seven rounds of 2027, 2028 or 2029, and whoever receives the single most valuable pick must send at least 2.
+- **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, then adds later 2027 rounds, and adds 2028 and 2029 picks only when those are not enough. A package always contains at least one pick from the rounds you draft. At most 3 teams call per pick, and the LLM only writes their messages.
 - **Counters (planned).** Code finds the smallest extra pick that makes an offer fair.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a template message as fallback. The draft never breaks because the model did.
@@ -89,7 +91,7 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 
 ## Grades
 
-Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Grades are currently calculated on view.
+Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Traded 2028 and 2029 picks count in the trade surplus at their chart value; a future pick a team still holds does not count in its value. Grades are currently calculated on view.
 
 **Planned:** one batched LLM call writes the explanations, with a template fallback, and grades are stored so viewing a result makes no AI call.
 
