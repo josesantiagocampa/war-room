@@ -53,6 +53,43 @@ describe("gradeDraft", () => {
     expect(grades[0]).toMatchObject({ score: grades[1].score, letter: grades[1].letter });
   });
 
+  // 1001 = the 2028 round 1 pick of the team at index 0, 1002 = index 1 (futureNumber in future-picks.ts).
+  const futureRows = [
+    { overall: 1001, teamId: "BBB", originalTeamId: "AAA" }, // AAA sold it to BBB
+    { overall: 1002, teamId: "BBB", originalTeamId: "BBB" },
+  ];
+  const twoPicks = [pick(1, "AAA", "qb1"), pick(2, "BBB", "wr2")];
+
+  test("a team that sold its future shows a loss, the buyer a gain", () => {
+    const grades = gradeDraft(twoPicks, teams, prospects, [], futureRows);
+    const sold = gradeOf(grades, "AAA");
+    const bought = gradeOf(grades, "BBB");
+    expect(sold.futuresCount).toBe(-1);
+    expect(sold.futuresValue).toBeLessThan(0);
+    expect(bought.futuresCount).toBe(1);
+    // What one side loses the other gains.
+    expect(bought.futuresValue).toBeCloseTo(-sold.futuresValue);
+  });
+
+  test("without futures the difference is zero", () => {
+    const grades = gradeDraft(twoPicks, teams, prospects, []);
+    expect(gradeOf(grades, "AAA")).toMatchObject({ futuresCount: 0, futuresValue: 0 });
+  });
+
+  test("2027 off-board picks are not futures", () => {
+    // Pick 150 is a 2027 round 5 pick, so it must not count even though AAA started with it.
+    const grades = gradeDraft(twoPicks, teams, prospects, [], [{ overall: 150, teamId: "BBB", originalTeamId: "AAA" }]);
+    expect(gradeOf(grades, "AAA")).toMatchObject({ futuresCount: 0, futuresValue: 0 });
+    expect(gradeOf(grades, "BBB")).toMatchObject({ futuresCount: 0, futuresValue: 0 });
+  });
+
+  test("futures never change a score or a letter (D58)", () => {
+    const scoresOf = (grades: ReturnType<typeof gradeDraft>) => grades.map((g) => [g.teamId, g.score, g.letter]);
+    const without = gradeDraft(twoPicks, teams, prospects, []);
+    const withFutures = gradeDraft(twoPicks, teams, prospects, [], futureRows);
+    expect(scoresOf(withFutures)).toEqual(scoresOf(without));
+  });
+
   test("refuses an unfinished pick", () => {
     expect(() => gradeDraft([{ overall: 1, teamId: "AAA", prospectId: null }], teams, prospects, [])).toThrow();
   });
