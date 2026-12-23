@@ -36,9 +36,10 @@ export type CreateMockResult = { ok: true; id: string } | { ok: false; field: st
 
 export async function createMock(input: CreateMockInput): Promise<CreateMockResult> {
   // Reference data: it does not change during the request, so it is read outside the transaction.
-  const [teamRows, slots, prospects] = await Promise.all([
+  const [teamRows, slots, futureSlots, prospects] = await Promise.all([
     prisma.team.findMany(),
     prisma.draftSlot.findMany({ orderBy: { overall: "asc" } }),
+    prisma.futureSlot.findMany({ orderBy: { overall: "asc" } }),
     getProspects(),
   ]);
   // The board is the rounds the mock drafts. The later rounds stay off it but can still be traded (D54).
@@ -84,12 +85,24 @@ export async function createMock(input: CreateMockInput): Promise<CreateMockResu
       })),
     });
     await tx.offBoardPick.createMany({
-      data: offBoard.map((slot) => ({
-        mockId: created.id,
-        overall: slot.overall,
-        round: slot.round,
-        teamId: slot.teamId,
-      })),
+      data: [
+        // 2027 picks in the rounds this mock does not draft: no original team is kept for them.
+        ...offBoard.map((slot) => ({
+          mockId: created.id,
+          overall: slot.overall,
+          round: slot.round,
+          teamId: slot.teamId,
+          originalTeamId: null,
+        })),
+        // 2028 and 2029 picks, copied from the template as they stand today (D55).
+        ...futureSlots.map((slot) => ({
+          mockId: created.id,
+          overall: slot.overall,
+          round: slot.round,
+          teamId: slot.teamId,
+          originalTeamId: slot.originalTeamId,
+        })),
+      ],
     });
     return created;
   });
@@ -244,7 +257,10 @@ function findMockForTrade(mockId: string) {
       temp: true,
       userTeams: true,
       mockPicks: { select: { overall: true, round: true, teamId: true, prospectId: true }, orderBy: { overall: "asc" } },
-      offBoardPicks: { select: { overall: true, round: true, teamId: true }, orderBy: { overall: "asc" } },
+      offBoardPicks: {
+        select: { overall: true, round: true, teamId: true, originalTeamId: true },
+        orderBy: { overall: "asc" },
+      },
     },
   });
 }
@@ -504,8 +520,11 @@ export async function getMock(id: string) {
         select: { overall: true, round: true, teamId: true, prospectId: true },
         orderBy: { overall: "asc" },
       },
-      // Picks in the rounds the mock does not draft: they sit off the board but can be traded (D54).
-      offBoardPicks: { select: { overall: true, round: true, teamId: true }, orderBy: { overall: "asc" } },
+      // Picks that are not on the board but can be traded: later 2027 rounds and future years (D54, D55).
+      offBoardPicks: {
+        select: { overall: true, round: true, teamId: true, originalTeamId: true },
+        orderBy: { overall: "asc" },
+      },
     },
   });
 }

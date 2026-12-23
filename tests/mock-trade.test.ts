@@ -28,6 +28,10 @@ describe("tradeSchema", () => {
     ["an empty side", { ...body, userSends: [] }],
     ["six picks on a side", { ...body, cpuSends: [3, 4, 5, 6, 7, 8] }],
     ["a pick number past the last pick", { ...body, userSends: [258] }],
+    ["a number between 2027 and the future picks", { ...body, userSends: [1000] }],
+    ["a number past the last 2028 pick", { ...body, userSends: [1225] }],
+    ["a number past the last 2029 pick", { ...body, userSends: [2225] }],
+    ["a year that is not in the game", { ...body, userSends: [3001] }],
     ["a missing team", { ...body, cpuTeamId: "" }],
   ])("rejects %s", (_name, bad) => {
     expect(tradeSchema.safeParse(bad).success).toBe(false);
@@ -35,6 +39,10 @@ describe("tradeSchema", () => {
 
   test("accepts picks from the later rounds, up to 257", () => {
     expect(tradeSchema.safeParse({ ...body, cpuSends: [102, 257] }).success).toBe(true);
+  });
+
+  test("accepts 2028 and 2029 picks", () => {
+    expect(tradeSchema.safeParse({ ...body, cpuSends: [1001, 1224, 2001, 2224] }).success).toBe(true);
   });
 });
 
@@ -60,6 +68,15 @@ describe("tradePool", () => {
   test("does not change the board it was given", () => {
     tradePool(rows, offBoard);
     expect(rows).toHaveLength(5);
+  });
+
+  test("lets a trade use future picks, which sit off the board with the later rounds", () => {
+    // 1001 is a 2028 round 1 pick and 1033 a 2028 round 2 pick. NYJ sends pick 5 and gets both.
+    const futures = [...offBoard, { overall: 1001, teamId: "AAA" }, { overall: 1033, teamId: "AAA" }];
+    const forFutures = { userTeamId: "NYJ", cpuTeamId: "AAA", userSends: [5], cpuSends: [1001, 1033] };
+    expect(evaluateTrade(tradePool(rows, futures), ["NYJ"], "BEST_AVAILABLE", forFutures)).toMatchObject({
+      ok: true,
+    });
   });
 });
 

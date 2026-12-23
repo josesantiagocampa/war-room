@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { ErrorCode } from "@/lib/api/errors";
 import type { PickRow } from "@/lib/mock-pick";
-import { MAX_PICKS_PER_SIDE, PICK_VALUES, type TradeOffer, type TradeRejection } from "@/lib/trades/trades";
+import { isKnownPick, MAX_PICKS_PER_SIDE, type TradeOffer, type TradeRejection } from "@/lib/trades/trades";
 
-// The chart has one value per pick of the 2027 draft, so its length is the last pick number (D54).
+// A pick is one of the 257 picks of 2027 or one of the future numbers (D54, D55). `refine` adds a
+// check of our own after the built-in ones: it passes when the function returns true.
 const side = z
-  .array(z.int("picks must be whole numbers").min(1, "no such pick").max(PICK_VALUES.length, "no such pick"))
+  .array(z.int("picks must be whole numbers").refine(isKnownPick, "no such pick"))
   .min(1, "each side needs at least 1 pick")
   .max(MAX_PICKS_PER_SIDE, `each side can send at most ${MAX_PICKS_PER_SIDE} picks`);
 
