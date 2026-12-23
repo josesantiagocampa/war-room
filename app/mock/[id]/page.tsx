@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getGradeNotes } from "@/lib/grades/notes";
 import { getGrades, getMock } from "@/lib/mocks";
 import { getAllProspects } from "@/lib/prospects";
 import CopyLinkButton from "./copy-link-button";
@@ -44,6 +45,10 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   // knows `mock` is not null.
   if (!mock) notFound();
 
+  // The first view of a finished mock waits here while the model writes the explanations (up to
+  // 5 s); after that they are read from the database. It never throws, so the page renders either way (D60).
+  const notes = grades ? await getGradeNotes(mock, grades, prospects) : {};
+
   return (
     <main className="mx-auto max-w-5xl p-6">
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -52,7 +57,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         {grades && <CopyLinkButton />}
       </div>
       {/* `grades` is null until the last pick is made. */}
-      {grades && <Grades grades={grades} userTeams={mock.userTeams} />}
+      {grades && <Grades grades={grades} userTeams={mock.userTeams} notes={notes} />}
       <DraftBoard
         mockId={mock.id}
         userTeams={mock.userTeams}
