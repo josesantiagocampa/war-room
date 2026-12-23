@@ -90,6 +90,9 @@ model Mock {
   offBoardPicks OffBoardPick[]
   trades        Trade[]
   aiCalls       AiCall[]
+  // One short explanation per user team, { "NYJ": "..." }, written by the model the first time a
+  // finished mock is viewed (D60). Null until then, and stays null if the model could not answer.
+  gradeNotes    Json?
 }
 
 model MockPick {

@@ -68,6 +68,23 @@ describe("askClaude", () => {
     expect(logged()).toMatchObject({ outcome: "OK", inputTokens: 100, outputTokens: 20 });
   });
 
+  test("asks for 300 tokens at most unless the caller asks for more", async () => {
+    await ask();
+    expect(fake.send.mock.calls[0][0].max_tokens).toBe(300);
+
+    fake.send.mockClear();
+    await askClaude({
+      mockId: "mock-1",
+      purpose: "test",
+      system: "system",
+      prompt: "prompt",
+      schema: z.object({ message: z.string() }),
+      fallback: { message: "fallback" },
+      maxTokens: 900,
+    });
+    expect(fake.send.mock.calls[0][0].max_tokens).toBe(900);
+  });
+
   test("falls back on a timeout", async () => {
     const { default: Anthropic } = await vi.importActual<typeof import("@anthropic-ai/sdk")>("@anthropic-ai/sdk");
     fake.send.mockRejectedValue(new Anthropic.APIConnectionTimeoutError());

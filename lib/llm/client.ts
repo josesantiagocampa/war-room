@@ -21,6 +21,9 @@ export type Ask<T> = {
   prompt: string;
   schema: z.ZodType<T>;
   fallback: T;
+  // Longest reply allowed. Leave it out for the usual short answer; a call that writes one line per
+  // team asks for more, since a reply cut off at the limit is unusable JSON.
+  maxTokens?: number;
 };
 
 type Answer<T> = { outcome: AiOutcome; value: T; inputTokens?: number; outputTokens?: number };
@@ -65,7 +68,8 @@ async function callModel<T>(ask: Ask<T>): Promise<Answer<T>> {
     const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 0 });
     const response = await client.messages.create({
       model: MODEL,
-      max_tokens: MAX_REPLY_TOKENS,
+      // `??` uses the right side only when the left is undefined (or null), like Python's `x if x is not None else y`.
+      max_tokens: ask.maxTokens ?? MAX_REPLY_TOKENS,
       // Thinking would use up the reply limit and add delay, for a two-sentence answer.
       thinking: { type: "disabled" },
       // Asks the API for JSON in the schema's shape. It is still checked below.
