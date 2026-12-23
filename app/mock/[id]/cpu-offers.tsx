@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api/errors";
 import type { OfferWithMessage } from "@/lib/llm/offer-messages";
+import { pickName } from "@/lib/trades/future-picks";
 import type { CpuOffer } from "@/lib/trades/offers";
 import type { BoardPick, OffBoardPick } from "./draft-board";
 
@@ -103,8 +104,8 @@ export default function CpuOffers({
                 <span className="font-semibold">{offer.cpuTeamId}:</span> &ldquo;{offer.message}&rdquo;
               </p>
               <p>
-                You get picks {offer.cpuSends.join(", ")} ({offer.cpuGives.toFixed(1)}) for pick {onClock.overall} (
-                {offer.cpuReceives.toFixed(1)}).
+                You get {offer.cpuSends.map(pickName).join(", ")} ({offer.cpuGives.toFixed(1)}) for{" "}
+                {pickName(onClock.overall)} ({offer.cpuReceives.toFixed(1)}).
               </p>
             </div>
             <Button variant="outline" size="sm" onClick={() => accept(offer)} disabled={accepting}>

@@ -4,14 +4,25 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { ApiError } from "@/lib/api/errors";
+import { futureInfo } from "@/lib/trades/future-picks";
 import { MAX_PICKS_PER_SIDE, pickValue } from "@/lib/trades/trades";
 import type { BoardPick, OffBoardPick } from "./draft-board";
 
 // What POST /trades sends back for a legal offer.
 type TradeAnswer = { accepted: boolean; gmMessage: string; picks: BoardPick[]; offBoardPicks: OffBoardPick[] };
 
-// What the dialog needs to list a pick. Both kinds of row have these three fields, so one list holds both.
-type Tradable = { overall: number; round: number; teamId: string };
+// What the dialog needs to list a pick. Both kinds of row have the first three fields, so one list holds
+// both. The `?` makes `originalTeamId` optional: board rows do not have it at all.
+type Tradable = { overall: number; round: number; teamId: string; originalTeamId?: string | null };
+
+// How a pick reads in the list: "Pick 140 (round 5)" in 2027, "2028 round 3 (from DAL)" for a future pick.
+// "from" is left out when the team still holds its own pick.
+function pickLabel(pick: Tradable): string {
+  const future = futureInfo(pick.overall);
+  if (!future) return `Pick ${pick.overall} (round ${pick.round})`;
+  const from = pick.originalTeamId && pick.originalTeamId !== pick.teamId ? ` (from ${pick.originalTeamId})` : "";
+  return `${future.year} round ${future.round}${from}`;
+}
 
 const total = (overalls: number[]) => overalls.reduce((sum, overall) => sum + pickValue(overall), 0);
 
@@ -107,7 +118,7 @@ export default function TradeDialog({
                       setChosen(checked ? chosen.filter((o) => o !== pick.overall) : [...chosen, pick.overall]);
                     }}
                   />
-                  Pick {pick.overall} (round {pick.round}): {pickValue(pick.overall)}
+                  {pickLabel(pick)}: {pickValue(pick.overall).toFixed(1)}
                 </label>
               </li>
             );
@@ -124,8 +135,8 @@ export default function TradeDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogTitle>Propose a trade</DialogTitle>
         <DialogDescription>
-          Choose up to {MAX_PICKS_PER_SIDE} picks a side. Whoever gets the best pick has to send at least 2. Picks
-          from later rounds can be traded too, even if this mock does not draft them.
+          Choose up to {MAX_PICKS_PER_SIDE} picks a side. Whoever gets the most valuable pick has to send at least 2.
+          Picks from later rounds and from 2028 and 2029 can be traded too, even if this mock does not draft them.
         </DialogDescription>
 
         <div className="flex flex-wrap gap-4">

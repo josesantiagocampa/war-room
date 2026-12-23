@@ -8,7 +8,9 @@ export default function Grades({ grades, userTeams }: { grades: TeamGrade[]; use
       <h2 className="mb-1 font-semibold">Draft grades</h2>
       <p className="mb-2 text-sm text-muted-foreground">
         Teams are graded against each other: 60% value, 30% needs filled, 10% trades. Value over 100% means better
-        players than the picks used would suggest. Your teams are highlighted.
+        players than the picks used would suggest. Trade points count 2028 and 2029 picks at their chart value, but
+        a future pick a team still holds is not part of its value. A team with no picks left is not graded. Your
+        teams are highlighted.
       </p>
       <div className="max-h-[50vh] overflow-y-auto rounded border">
         <Table>

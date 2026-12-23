@@ -8,9 +8,10 @@ import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
 export type BoardPick = { overall: number; round: number; teamId: string; prospectId: string | null };
-// A pick in a round this mock does not draft (D54). It is not on the board, but it can be traded, so
-// the board keeps who owns it. There is no `prospectId`: nobody is ever picked there in this mock.
-export type OffBoardPick = { overall: number; round: number; teamId: string };
+// A pick that is not on the board but can be traded (D54, D55): a 2027 pick in a round this mock does not
+// draft, or a 2028 or 2029 pick. The board keeps who owns it. There is no `prospectId`: nobody is ever
+// picked there in this mock. `originalTeamId` is the team a future pick started with (null for 2027 picks).
+export type OffBoardPick = { overall: number; round: number; teamId: string; originalTeamId: string | null };
 // `prospects` includes hidden players (`active` false) so their picks still show a name (D43).
 export type BoardProspect = {
   id: string;
