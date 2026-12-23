@@ -91,7 +91,7 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 
 ## Grades
 
-Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Traded 2028 and 2029 picks count in the trade surplus at their chart value; a future pick a team still holds does not count in its value. Grades are currently calculated on view.
+Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Traded 2028 and 2029 picks count in the trade surplus at their chart value. A Futures column shows the 2028 and 2029 picks each team gained or lost, but it is not part of the score (D58). Grades are currently calculated on view.
 
 **Planned:** one batched LLM call writes the explanations, with a template fallback, and grades are stored so viewing a result makes no AI call.
 

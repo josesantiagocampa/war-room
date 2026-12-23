@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D58. The grades table shows futures gained or lost, but they are not scored
+*2026-12-23*
+- **Decision:** The grades table has a Futures column: the 2028 and 2029 picks a team holds now minus the ones it started with, and the same difference in chart points, for example `+2 (+14.3)`, or `-` when nothing moved. `gradeDraft` takes the off-board picks as an optional fifth argument and adds `futuresCount` and `futuresValue` to each `TeamGrade`. Both are left out of the score, so scores and letters are the same with or without them. `getGrades` selects `offBoardPicks` (pick number, holder, original team) for this. A team with no board picks is still not graded, so its futures are not shown.
+- **Alternatives:** Adding held futures to the value measure (60%). Counting a held future in the trade measure again. Showing the number held or the total chart value held, which is close to the same for every team because each starts with 14.
+- **Why:** Future pick numbers and values are made up (D55), and the value measure carries the most weight, so scoring them would put invented numbers into the biggest part of a grade. Futures already count in the trade points at the moment they change hands (D55), so a second count would score the same trade twice. Showing the net change tells teams apart, and it changes no existing grade, so finished mocks keep their scores. Mocks made before D55 have no future rows and show `-`.
+- **Known limits:** The column is information only. A team that traded away every board pick is dropped from the table with its futures. The chart points use the same made-up discount as trades (0.9, 0.81).
+- **Revisit if:** Future picks get real positions or values (then consider scoring them in the value measure and regrading), or teams with no board picks should appear in the table.
+
 ### D57. The share page is the existing results URL, with a link preview and a Copy link button
 *2026-12-23*
 - **Decision:** A finished mock is shared by its own address, `/mock/<id>`, which was already public and shows the grades. Three things were added. `generateMetadata` in `app/mock/[id]/page.tsx` sets the page title and the Open Graph title and description, which chat apps read to build a link preview. For a finished mock the title lists each of the user's teams with its grade, for example `NYJ B+ · mock draft`; for a mock still in progress, an unknown id, or a user team with no grade, it is the generic `Mock draft`. A `Copy link` button (`copy-link-button.tsx`, a client component) appears next to the heading once the draft is finished. The end-to-end test opens the finished mock in a second, empty browser context and checks the grades, the button and the title. `getMock` and `getGrades` are wrapped in React's `cache`, so the metadata function and the page share one query each per request.
