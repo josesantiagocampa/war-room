@@ -8,6 +8,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { z } from "zod";
 import { PrismaClient } from "../generated/prisma/client";
 import { Persona, Position } from "../generated/prisma/enums";
+import { FUTURE_YEARS, futureNumber, ROUND_ENDS } from "../lib/trades/future-picks";
 
 // This is a one-off script like the Prisma CLI, so it uses the direct (unpooled) URL (D17).
 // lib/db.ts is for the running app and also carries the hot-reload `globalThis` trick we don't need here.
@@ -50,16 +51,27 @@ const slotRow = z.object({
   asOf: z.iso.date().transform((s) => new Date(s)),
 });
 
+// One pick of a future draft (D55): which year and round, the team it started with and who owns it now.
+// The pick number is worked out below, so the CSV does not carry one.
+const futureRow = z.object({
+  // `z.literal` with a list accepts any of them, and the output type is `2028 | 2029`, not just `number`.
+  year: z.coerce.number().pipe(z.literal(FUTURE_YEARS)),
+  round: z.coerce.number().int().min(1).max(7),
+  original: z.string().min(1),
+  owner: z.string().min(1),
+  asOf: z.iso.date().transform((s) => new Date(s)),
+});
+
 // `z.infer` turns a schema into the TypeScript type of its parsed output, so the types below
 // can't drift away from the schemas above.
 type ProspectRow = z.infer<typeof prospectRow>;
 type TeamRow = z.infer<typeof teamRow>;
 type SlotRow = z.infer<typeof slotRow>;
+type FutureRow = z.infer<typeof futureRow>;
 
-// The CSV has no round column (D24); the round follows from the pick number. Each entry is the
-// last pick of that round in the 2027 order (round 1 ends at 32, round 7 at 257). Compensatory
-// picks can move these numbers, so the check in validateData stops a mismatch from slipping by.
-const ROUND_ENDS = [32, 64, 100, 137, 180, 221, 257];
+// The 2027 CSV has no round column (D24); the round follows from the pick number. `ROUND_ENDS`
+// (lib/trades/future-picks.ts) holds the last pick of each round. Compensatory picks can move
+// these numbers, so the check in validateData stops a mismatch from slipping by.
 
 function roundOf(overall: number): number {
   const index = ROUND_ENDS.findIndex((end) => overall <= end);
@@ -138,14 +150,56 @@ function validateData(teams: TeamRow[], prospects: ProspectRow[], slots: SlotRow
   }
 }
 
+// Every team starts each year with one pick in each round, so a year has 7 rounds of exactly 32 picks,
+// one per original team, whoever owns them now. Every problem is collected, so a hand-typed file can
+// be fixed in one pass.
+function validateFutures(teams: TeamRow[], futures: FutureRow[]): void {
+  const teamIds = new Set(teams.map((t) => t.id));
+  const problems: string[] = [];
+  futures.forEach((pick, i) => {
+    const line = `future-picks.csv line ${i + 2}`;
+    if (!teamIds.has(pick.original)) problems.push(`${line}: unknown original team ${pick.original}.`);
+    if (!teamIds.has(pick.owner)) problems.push(`${line}: unknown owner ${pick.owner}.`);
+  });
+  for (const year of FUTURE_YEARS) {
+    for (let round = 1; round <= 7; round++) {
+      const originals = futures.filter((p) => p.year === year && p.round === round).map((p) => p.original);
+      const missing = [...teamIds].filter((id) => !originals.includes(id));
+      const repeated = originals.filter((id, i) => originals.indexOf(id) !== i);
+      if (originals.length !== teamIds.size || missing.length > 0 || repeated.length > 0) {
+        problems.push(
+          `future-picks.csv: ${year} round ${round} has ${originals.length} picks, expected ${teamIds.size}` +
+            (missing.length > 0 ? `; no pick from ${missing.join(", ")}` : "") +
+            (repeated.length > 0 ? `; ${repeated.join(", ")} listed twice` : "") +
+            ".",
+        );
+      }
+    }
+  }
+  if (problems.length > 0) throw new Error(problems.join("\n"));
+}
+
 // --- Writing ----------------------------------------------------------------------------
 
 async function main() {
   const teams = loadCsv("teams.csv", teamRow);
   const prospects = loadCsv("prospects.csv", prospectRow);
   const slots = loadCsv("draft-order.csv", slotRow);
+  const futures = loadCsv("future-picks.csv", futureRow);
 
   validateData(teams, prospects, slots);
+  validateFutures(teams, futures);
+
+  // A future pick's number comes from its year, its round and where its ORIGINAL team falls in the
+  // alphabetical list of team ids (see futureNumber). `[...x].sort()` sorts a copy of the list.
+  const teamOrder = teams.map((t) => t.id).sort();
+  const futureSlots = futures.map((f) => ({
+    overall: futureNumber(f.year, f.round, teamOrder.indexOf(f.original)),
+    round: f.round,
+    originalTeamId: f.original,
+    teamId: f.owner,
+    asOf: f.asOf,
+  }));
 
   // One transaction: either every row is written or none is. Teams first, because draft slots
   // point at them (foreign key). Upsert = create the row if missing, otherwise update it.
@@ -174,12 +228,17 @@ async function main() {
       // The order changes until the draft, and a slot left behind would still be drafted. Nothing
       // points at a slot, because each mock copies its own picks (D50).
       await tx.draftSlot.deleteMany({ where: { overall: { notIn: slots.map((s) => s.overall) } } });
+      // Future picks are replaced as a whole: nothing points at a FutureSlot (each mock copies its
+      // picks), and two queries are far cheaper than 448 upserts over the network.
+      await tx.futureSlot.deleteMany();
+      await tx.futureSlot.createMany({ data: futureSlots });
     },
     { timeout: 120_000 },
   );
 
   console.log(
-    `Seeded ${teams.length} teams, ${prospects.length} prospects, ${slots.length} draft slots.`,
+    `Seeded ${teams.length} teams, ${prospects.length} prospects, ${slots.length} draft slots, ` +
+      `${futureSlots.length} future picks.`,
   );
 }
 

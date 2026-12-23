@@ -49,6 +49,7 @@ model Team {
   persona       Persona
   needs         Position[]
   draftSlots    DraftSlot[]
+  futureSlots   FutureSlot[]
   mockPicks     MockPick[]
   offBoardPicks OffBoardPick[]
   tradesAsUser  Trade[]        @relation("userTrades")
@@ -61,6 +62,20 @@ model DraftSlot {
   teamId  String
   team    Team     @relation(fields: [teamId], references: [id])
   asOf    DateTime
+}
+
+// A pick in a future draft (2028 or 2029), as it stands today (D55). The template every new mock
+// copies from, like DraftSlot. `overall` is a made-up number (2028: 1001 to 1224, 2029: 2001 to 2224,
+// see lib/trades/future-picks.ts) because a future pick has no place in the order yet. `originalTeamId`
+// is the team the pick started with and `teamId` is who owns it now. It is a plain String and not a
+// relation, so Team needs only one back-link; the seed checks it is a real team.
+model FutureSlot {
+  overall        Int      @id
+  round          Int
+  originalTeamId String
+  teamId         String
+  team           Team     @relation(fields: [teamId], references: [id])
+  asOf           DateTime
 }
 
 model Mock {
@@ -90,16 +105,18 @@ model MockPick {
   @@id([mockId, overall])
 }
 
-// A 2027 pick in a round the mock does not draft (a 3-round mock still has rounds 4 to 7). It sits
-// off the board but can be traded, so each mock copies its own rows, the same as MockPick. No
-// prospect: nobody is picked here.
+// A pick that is not on the board but can be traded: a 2027 pick in a round the mock does not draft
+// (a 3-round mock still has rounds 4 to 7), or a 2028 or 2029 pick (D55). Each mock copies its own
+// rows, the same as MockPick. No prospect: nobody is picked here. `originalTeamId` is only set for
+// the future picks, so the screens can say "2028 round 3, from DAL".
 model OffBoardPick {
-  overall Int
-  mockId  String
-  mock    Mock   @relation(fields: [mockId], references: [id])
-  round   Int
-  teamId  String
-  team    Team   @relation(fields: [teamId], references: [id])
+  overall        Int
+  mockId         String
+  mock           Mock    @relation(fields: [mockId], references: [id])
+  round          Int
+  teamId         String
+  team           Team    @relation(fields: [teamId], references: [id])
+  originalTeamId String?
 
   @@id([mockId, overall])
 }
