@@ -139,6 +139,43 @@ describe("off-board picks (D54)", () => {
   });
 });
 
+describe("future picks (D55)", () => {
+  const owned = (...overalls: number[]) => overalls.map((overall) => ({ overall, teamId: "AAA" }));
+
+  test("offers a future pick when the board and the later 2027 rounds are not enough", () => {
+    // 10 and 30 are worth 393.8, short of your 428.5. A 2028 round 1 pick (about 188.6) with pick 10
+    // makes 460.4, which clears it by less than any three-pick package.
+    const [offer] = offersFor([player(6)], [10, 30], undefined, owned(1001));
+    expect(offer.cpuSends).toEqual([10, 1001]);
+    expect(offer.cpuGives).toBeCloseTo(271.8 + 188.55);
+  });
+
+  test("uses the later 2027 rounds before it touches a future", () => {
+    const [offer] = offersFor([player(6)], [10, 30], undefined, owned(1001, 101, 102, 103));
+    expect(offer.cpuSends).toEqual([10, 30, 102, 103]);
+  });
+
+  test("gives the same offer whatever order the off-board picks arrive in", () => {
+    const forward = offersFor([player(6)], [10, 30], undefined, owned(101, 102, 1001, 2001));
+    const backward = offersFor([player(6)], [10, 30], undefined, owned(2001, 1001, 102, 101));
+    expect(backward).toEqual(forward);
+  });
+
+  test("never builds a package of futures alone: one board pick has to be in it", () => {
+    // Any three of these futures are worth 565.7 and would cover your 428.5 by themselves, and that
+    // would be the cheaper package. AAA's board pick 200 has to come along, so it is four picks.
+    const rows = board({ AAA: [200] });
+    const [offer] = cpuOffers(rows, owned(1001, 1002, 1003), userTeams, { AAA: team("CB") }, [player(6)]);
+    expect(offer.cpuSends).toEqual([200, 1001, 1002, 1003]);
+  });
+
+  // Listing every subset of 30 picks would never finish; only groups of 2 to 5 are built.
+  test("finishes when a team holds 30 picks and none of them is enough", () => {
+    const small = owned(...Array.from({ length: 28 }, (_, i) => 230 + i));
+    expect(offersFor([player(6)], [200, 210], undefined, small)).toEqual([]);
+  });
+});
+
 describe("more than three callers", () => {
   const rows = board({ AAA: [10, 20], BBB: [11, 21], CCC: [12, 18], DDD: [13, 19] });
   const ids = (teams: Record<string, PickTeam>, prospects: Candidate[]) =>

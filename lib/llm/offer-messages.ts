@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { PickTeam } from "@/lib/draft/pick";
 import { askClaude } from "@/lib/llm/client";
-import { STYLE } from "@/lib/llm/trade-reply";
+import { listPicks, STYLE } from "@/lib/llm/trade-reply";
+import { pickName } from "@/lib/trades/future-picks";
 import type { CpuOffer } from "@/lib/trades/offers";
-import { pickValue } from "@/lib/trades/trades";
 
 // `A & B` is an intersection type: every field of an offer, plus the GM's words.
 export type OfferWithMessage = CpuOffer & { message: string };
@@ -11,9 +11,6 @@ export type OfferWithMessage = CpuOffer & { message: string };
 const messagesSchema = z.object({
   messages: z.array(z.object({ teamId: z.string(), message: z.string().min(1).max(200) })),
 });
-
-const listPicks = (overalls: number[]) =>
-  overalls.map((overall) => `pick ${overall} (value ${pickValue(overall)})`).join(", ");
 
 // Adds each calling GM's message, with one model call for all of them (D49). The offers were chosen
 // by code before this; a team the model gives no message for gets a fixed line.
@@ -53,6 +50,6 @@ export async function offerMessages(
   const byTeam = new Map(reply.messages.map(({ teamId, message }) => [teamId, message]));
   return offers.map((offer) => ({
     ...offer,
-    message: byTeam.get(offer.cpuTeamId) ?? `We want to move up to pick ${offer.userSends[0]}.`,
+    message: byTeam.get(offer.cpuTeamId) ?? `We want to move up to ${pickName(offer.userSends[0])}.`,
   }));
 }

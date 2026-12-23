@@ -25,6 +25,18 @@ beforeEach(() => {
   fake.ask.mockReset();
 });
 
+describe("what the model is told about the picks (D55)", () => {
+  test("names a future pick by its year and round, with no pick number", async () => {
+    fake.ask.mockResolvedValue({ messages: [] });
+    await offerMessages("mock-1", [{ ...offer("AAA"), cpuSends: [10, 1001] }], teams);
+
+    const { prompt } = fake.ask.mock.calls[0][0];
+    expect(prompt).toContain("pick 10 (value 271.8)");
+    expect(prompt).toMatch(/2028 round 1 pick \(value 188\.[56]\)/);
+    expect(prompt).not.toContain("1001");
+  });
+});
+
 describe("offerMessages", () => {
   test("matches messages to offers by team id, in the offers' order", async () => {
     fake.ask.mockResolvedValue({

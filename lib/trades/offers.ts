@@ -1,6 +1,7 @@
 import { remainingNeeds } from "@/lib/draft/advance";
 import type { Candidate, PickTeam } from "@/lib/draft/pick";
 import type { PickRow } from "@/lib/mock-pick";
+import { futureInfo } from "@/lib/trades/future-picks";
 import { MAX_PICKS_PER_SIDE, pickValue, RANKED_PICKS, type TradeOffer } from "@/lib/trades/trades";
 
 // Which CPU teams call while the user is on the clock, and what they offer (D49). Pure and with no
@@ -37,35 +38,48 @@ function targetRank(
   return targets.length > 0 ? Math.min(...targets) : null;
 }
 
-// Every group of 2 up to `MAX_PICKS_PER_SIDE` picks, smaller groups first.
-function packages(picks: number[]): number[][] {
-  let groups: number[][] = [[]];
-  for (const pick of picks) groups = [...groups, ...groups.map((group) => [...group, pick])];
-  return groups
-    .filter((group) => group.length >= 2 && group.length <= MAX_PICKS_PER_SIDE)
-    .sort((a, b) => a.length - b.length);
-}
-
-// The lowest-value package worth at least your pick and at most `MAX_OVERPAY` times it, or null.
-// With `anchors`, a package must also contain at least one of those picks.
+// The lowest-value package of 2 up to `MAX_PICKS_PER_SIDE` picks that is worth at least your pick and at
+// most `MAX_OVERPAY` times it, or null. With `anchors`, a package must also contain at least one of those
+// picks. Smaller packages are tried first and the first one found wins a tie, so the answer never depends
+// on anything but the picks given.
+//
+// A team can hold about 25 picks now (D55), and listing every subset of 25 is over 33 million. This builds
+// only the groups of each size, one pick at a time, and gives up on a group as soon as it is over the limit.
 function cheapestPackage(
-  later: number[],
+  picks: number[],
   price: number,
   anchors?: Set<number>,
 ): { sends: number[]; value: number } | null {
+  // The tiny margins stop floating-point rounding from dropping a package exactly on a limit.
+  const floor = price - 1e-9;
+  const cap = MAX_OVERPAY * price + 1e-9;
   let cheapest: { sends: number[]; value: number } | null = null;
-  for (const sends of packages(later)) {
-    if (anchors && !sends.some((overall) => anchors.has(overall))) continue;
-    const value = sends.reduce((sum, overall) => sum + pickValue(overall), 0);
-    // The tiny margins stop floating-point rounding from dropping a package exactly on a limit.
-    if (value + 1e-9 < price || value > MAX_OVERPAY * price + 1e-9) continue;
-    if (!cheapest || value < cheapest.value) cheapest = { sends, value };
+
+  for (let size = 2; size <= MAX_PICKS_PER_SIDE; size++) {
+    const chosen: number[] = [];
+    // Adds picks from position `start` onward, which is why each group is built once and in order.
+    const walk = (start: number, value: number) => {
+      if (value > cap) return; // every pick has a value above 0, so adding more can only make it worse
+      if (chosen.length === size) {
+        if (value < floor) return;
+        if (anchors && !chosen.some((overall) => anchors.has(overall))) return;
+        if (!cheapest || value < cheapest.value) cheapest = { sends: [...chosen], value };
+        return;
+      }
+      for (let i = start; i < picks.length; i++) {
+        chosen.push(picks[i]);
+        walk(i + 1, value + pickValue(picks[i]));
+        chosen.pop();
+      }
+    };
+    walk(0, 0);
   }
   return cheapest;
 }
 
-// `offBoard` holds the picks from rounds the mock does not draft (D54). They only top a package up:
-// a team is asked for them after its board picks, and never offers a package made of them alone.
+// `offBoard` holds the picks that are not on the board (D54, D55): later 2027 rounds and future years.
+// They only top a package up: a team is asked for its board picks first, then the later 2027 rounds, then
+// the futures, and never offers a package made of off-board picks alone.
 export function cpuOffers(
   picks: PickRow[],
   offBoard: { overall: number; teamId: string }[],
@@ -89,18 +103,26 @@ export function cpuOffers(
     // Unused picks after the one on the clock, earliest first.
     const later = own.filter((p) => p.prospectId === null && p.overall > current.overall).map((p) => p.overall);
     // Off-board picks all come after the board, so they are "later" too. A team needs a board pick to
-    // anchor the package, and two picks in all.
-    const laterOffBoard = offBoard.filter((p) => p.teamId === teamId).map((p) => p.overall);
-    if (later.length < 1 || later.length + laterOffBoard.length < 2) return [];
+    // anchor the package, and two picks in all. Sorted, so the same board always gives the same offers.
+    const heldOffBoard = offBoard
+      .filter((p) => p.teamId === teamId)
+      .map((p) => p.overall)
+      .sort((a, b) => a - b);
+    const lateRounds = heldOffBoard.filter((overall) => futureInfo(overall) === null);
+    const futures = heldOffBoard.filter((overall) => futureInfo(overall) !== null);
+    if (later.length < 1 || later.length + heldOffBoard.length < 2) return [];
 
     const needs = remainingNeeds(team.needs, own.map((p) => p.prospectId), prospects);
     const rank = targetRank(needs, available, current.overall, later[0]);
     if (rank === null) return [];
 
-    // Tier 1: board picks only. Tier 2, only if tier 1 finds nothing: add the off-board picks, with at
-    // least one board pick in the package.
+    // Tier 1: board picks only. Tier 2, only if tier 1 finds nothing: add the later 2027 rounds. Tier 3,
+    // only if tier 2 finds nothing: add the futures. Tiers 2 and 3 need at least one board pick in the package.
+    const anchors = new Set(later);
     const found =
-      cheapestPackage(later, price) ?? cheapestPackage([...later, ...laterOffBoard], price, new Set(later));
+      cheapestPackage(later, price) ??
+      cheapestPackage([...later, ...lateRounds], price, anchors) ??
+      cheapestPackage([...later, ...lateRounds, ...futures], price, anchors);
     if (!found) return [];
 
     const offer: CpuOffer = {

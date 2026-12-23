@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Persona } from "@/generated/prisma/enums";
 import { askClaude } from "@/lib/llm/client";
+import { pickName } from "@/lib/trades/future-picks";
 import { pickValue, type TradeOffer } from "@/lib/trades/trades";
 
 // Everything the reply is written from. All of it was checked or computed by the server; the user
@@ -21,8 +22,10 @@ export const STYLE: Record<Persona, string> = {
   TRADE_HAPPY: "You love making deals and enjoy the haggling.",
 };
 
-const listPicks = (overalls: number[]) =>
-  overalls.map((overall) => `pick ${overall} (value ${pickValue(overall)})`).join(", ");
+// The picks as the model reads them: "pick 12 (value 241.0)" or "2028 round 3 pick (value 39.0)" (D55).
+// Shared with the CPU offer messages. A future pick has no number worth showing, so only its year and round.
+export const listPicks = (overalls: number[]) =>
+  overalls.map((overall) => `${pickName(overall)} (value ${pickValue(overall).toFixed(1)})`).join(", ");
 
 // The CPU GM's answer to your offer, in words. The decision was made before this is called (D45);
 // if the model can't be used, a fixed line stands in.
