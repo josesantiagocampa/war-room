@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D59. The first release ships without sign-in, analytics or a mock-creation limit
+*2026-12-23*
+- **Decision:** Release the app as it is. Sign-in (Auth.js), history, analytics and a limit on how many mocks can be created are not built. The home page lists what a visitor can do today instead of a Done/Planned list.
+- **Alternatives:** Sign-in so a mock can only be changed by its owner. Vercel Analytics for page views. A per-visitor limit on `POST /api/mocks`, counted from the database.
+- **Why:** Spend is already bounded by the AI caps (20 calls per mock, 200 per 24 hours, D48), and mocks created in bulk would only add rows to a free-tier database. No sign-in keeps the first step to one click. Mock counts in the database and Sentry show whether the app is used, without a new dependency.
+- **Known limits:** Anyone with the link can still change a mock that is in progress (D57). There is no history of past mocks.
+- **Revisit if:** The app gets real traffic, the database or the AI bill grows, or mocks need an owner.
+
 ### D58. The grades table shows futures gained or lost, but they are not scored
 *2026-12-23*
 - **Decision:** The grades table has a Futures column: the 2028 and 2029 picks a team holds now minus the ones it started with, and the same difference in chart points, for example `+2 (+14.3)`, or `-` when nothing moved. `gradeDraft` takes the off-board picks as an optional fifth argument and adds `futuresCount` and `futuresValue` to each `TeamGrade`. Both are left out of the score, so scores and letters are the same with or without them. `getGrades` selects `offBoardPicks` (pick number, holder, original team) for this. A team with no board picks is still not graded, so its futures are not shown.
