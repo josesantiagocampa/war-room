@@ -84,7 +84,7 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 - **Future picks.** The 2028 and 2029 picks can be traded too. A future pick is worth the median chart value of its round, times 0.9 (2028) or 0.81 (2029).
 - **Rules.** 1 to 5 unused picks per side, from any of the seven rounds of 2027, 2028 or 2029, and whoever receives the single most valuable pick must send at least 2.
 - **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, then adds later 2027 rounds, and adds 2028 and 2029 picks only when those are not enough. A package always contains at least one pick from the rounds you draft. At most 3 teams call per pick, and the LLM only writes their messages.
-- **Counters (planned).** Code finds the smallest extra pick that makes an offer fair.
+- **Counters.** When the CPU declines a legal offer, code finds the cheapest extra pick of yours that makes it work, without the CPU gaining more than 150% of what it gives, and the GM says which pick it wants. Accepting it sends the new offer through the same check as any offer. There is one counter per offer, and none if your side already has 5 picks or no pick fits.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a template message as fallback. The draft never breaks because the model did.
 - **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
