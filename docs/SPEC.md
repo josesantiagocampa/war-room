@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Grade explanations and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60). Sign-in is planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -31,7 +31,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 2. **Draft.** A board shows the pick order and available prospects. CPU teams pick until it is your turn.
 3. **Trade offers.** An AI GM may offer a trade, with the value math and a message in that GM's voice.
 4. **Propose trades.** Offer picks to a team. Code decides the verdict and the GM explains it.
-5. **Results.** Every team gets a grade and a short explanation.
+5. **Results.** Every team gets a grade, and your teams get a short written explanation (D60).
 6. **Share.** Results live at a public URL, `/mock/<id>`. Its link preview shows your team and grade, and a Copy link button appears when the draft is finished (D57). A mock still in progress can be changed by anyone with the link until sign-in exists.
 7. **History** (signed in). See and rerun past mocks.
 
@@ -55,7 +55,7 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | Prospect | id, name, position, school, boardRank, heightIn, weightLb, active | Seeded from `data/prospects.csv`. Never deleted. |
 | Team | id (abbreviation), persona, needs | Seeded from `data/teams.csv`. |
 | DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (257 picks, rounds 1-7). |
-| Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf | The seed makes a mock reproducible. |
+| Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf, gradeNotes | The seed makes a mock reproducible. `gradeNotes` holds the written grade explanations (team id to sentence), empty until the first view of a finished mock (D60). |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created (the rounds it drafts). `teamId` changes on a trade. |
 | FutureSlot | overall, round, originalTeamId, teamId, asOf | Template of the 2028 and 2029 picks (224 a year), seeded from `data/future-picks.csv`. `overall` is a made-up number: 1001 to 1224 for 2028, 2001 to 2224 for 2029. |
 | OffBoardPick | mockId, overall, round, teamId, originalTeamId | Picks that are not on the board: the later 2027 rounds the mock does not draft, and every 2028 and 2029 pick (copied from FutureSlot). They can be traded but never picked. |
@@ -86,14 +86,16 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 - **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, then adds later 2027 rounds, and adds 2028 and 2029 picks only when those are not enough. A package always contains at least one pick from the rounds you draft. At most 3 teams call per pick, and the LLM only writes their messages.
 - **Counters.** When the CPU declines a legal offer, code finds the cheapest extra pick of yours that makes it work, without the CPU gaining more than 150% of what it gives, and the GM says which pick it wants. Accepting it sends the new offer through the same check as any offer. There is one counter per offer, and none if your side already has 5 picks or no pick fits.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
-- **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a template message as fallback. The draft never breaks because the model did.
+- **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a fixed fallback (a template message, or no text at all for grade explanations). The draft never breaks because the model did.
 - **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
 
 ## Grades
 
 Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Traded 2028 and 2029 picks count in the trade surplus at their chart value. A Futures column shows the 2028 and 2029 picks each team gained or lost, but it is not part of the score (D58). Grades are currently calculated on view.
 
-**Planned:** one batched LLM call writes the explanations, with a template fallback, and grades are stored so viewing a result makes no AI call.
+**Explanations (D60).** The first time a finished mock is viewed, one LLM call writes one or two sentences for each of your graded teams, from the numbers above plus each pick's player, position and board rank. The text is saved on the mock, so later views and the share link make no AI call, and the model cannot change a grade. If the call fails, no explanation is shown and the next view tries again.
+
+**Planned:** storing the grades themselves, so viewing a result computes nothing.
 
 ## API
 

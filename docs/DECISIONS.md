@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D60. Grade explanations are written once per mock, for the user's teams, and saved
+*2026-12-23*
+- **Decision:** The first time a finished mock is viewed, one model call writes a sentence or two for each of the user's graded teams, and the text is saved in `Mock.gradeNotes`. Later views and the share link read the saved text. The model is given only numbers the code computed (grade, rank, value, needs, trade points, futures, and each pick with the player's name, position and board rank) and cannot change a grade. If the model gives nothing usable, nothing is saved and nothing is shown, and the next view tries again.
+- **Alternatives:** Writing on every view (a call per reload, and the text changes each time). Writing inside the last pick (adds delay to a pick that already runs the CPU picks). Explaining all 32 teams (about 1,300 tokens of output for lines few people read). A fixed template sentence as the fallback (more wording to keep in step with the grade rules).
+- **Why:** One call per mock, about $0.0003 on the current model, counted against the existing caps (D48). The text is the same for everyone who opens the link. Because the grade comes from code before the model is asked, a wrong or odd sentence cannot change a score. The reply limit grows with the number of teams (`maxTokens`), since a reply cut off by the limit is invalid JSON.
+- **Known limits:** The first view of a finished mock can take up to the 5 second timeout longer. Two people opening a fresh mock at the same moment can each cost a call; the first save is kept. A mock that has used its 20 calls shows no explanations and checks again on every view. Saved text is not rewritten if the grade rules change later. The sentence is checked for length and team, not for whether it is true to the facts.
+- **Revisit if:** Explanations for CPU teams are wanted, grades are stored (then store the notes with them), or a check of the text against the facts is added.
+
 ### D59. The first release ships without sign-in, analytics or a mock-creation limit
 *2026-12-23*
 - **Decision:** Release the app as it is. Sign-in (Auth.js), history, analytics and a limit on how many mocks can be created are not built. The home page lists what a visitor can do today instead of a Done/Planned list.
