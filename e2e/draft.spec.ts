@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // `page` is one browser tab. Playwright creates a fresh one for each test and passes it in.
-test("a full draft ends with a grade for every team", async ({ page }) => {
+// `browser` is the whole Chromium process; `page` lives in one context inside it.
+test("a full draft ends with a grade for every team", async ({ page, browser }) => {
   await page.goto("/new");
   await page.getByRole("button", { name: "NO", exact: true }).click();
   await page.getByRole("button", { name: "Start mock" }).click();
@@ -29,4 +30,19 @@ test("a full draft ends with a grade for every team", async ({ page }) => {
   await page.reload();
   await expect(complete).toBeVisible();
   await expect(grades.getByRole("row")).toHaveCount(33);
+
+  // The share link: a second context is a separate browser profile with no cookies or storage
+  // from the first, so it sees only what the URL itself gives a stranger.
+  const guest = await browser.newContext();
+  const guestPage = await guest.newPage();
+  await guestPage.goto(page.url());
+  const guestGrades = guestPage
+    .locator("section")
+    .filter({ has: guestPage.getByRole("heading", { name: "Draft grades" }) });
+  await expect(guestGrades.getByRole("row")).toHaveCount(33);
+  await expect(guestPage.getByRole("button", { name: "Copy link" })).toBeVisible();
+  // The finished title is "NO B+ · mock draft" (lowercase). The unfinished one is "Mock draft", so this
+  // only matches when the title was built from the grades.
+  await expect(guestPage).toHaveTitle(/ · mock draft$/);
+  await guest.close();
 });
