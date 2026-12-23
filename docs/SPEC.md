@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Grade explanations, share page previews and sign-in are planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Grade explanations and sign-in are planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -32,7 +32,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 3. **Trade offers.** An AI GM may offer a trade, with the value math and a message in that GM's voice.
 4. **Propose trades.** Offer picks to a team. Code decides the verdict and the GM explains it.
 5. **Results.** Every team gets a grade and a short explanation.
-6. **Share.** Results live at a public URL, `/mock/<id>`.
+6. **Share.** Results live at a public URL, `/mock/<id>`. Its link preview shows your team and grade, and a Copy link button appears when the draft is finished (D57). A mock still in progress can be changed by anyone with the link until sign-in exists.
 7. **History** (signed in). See and rerun past mocks.
 
 ## Architecture
@@ -117,7 +117,7 @@ A stale request, such as a double click, gets 409 Conflict. The guard is a condi
 | Trade math | Chart totals, persona tolerances, rejected offers |
 | LLM boundary | Invalid JSON, timeouts and bad choices fall back cleanly (mocked client) |
 | API routes | Wrong-turn pick returns 409, bad body returns 400 |
-| Full flow | Create a mock, draft, see the grades (done, D51); open the share page (planned) |
+| Full flow | Create a mock, draft, see the grades (done, D51); open the share link in a fresh browser (done, D57) |
 
 Tests never call a real model.
 
