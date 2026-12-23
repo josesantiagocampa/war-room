@@ -12,6 +12,9 @@ export type TradeFacts = TradeOffer & {
   accepted: boolean;
   cpuReceives: number;
   cpuGives: number;
+  // The pick the CPU team would also want to make a declined offer work (D56). Code chose it; the
+  // model only says it. Ignored when the offer was accepted.
+  counterPick?: number;
 };
 
 const replySchema = z.object({ message: z.string().min(1).max(200) });
@@ -31,11 +34,16 @@ export const listPicks = (overalls: number[]) =>
 // if the model can't be used, a fixed line stands in.
 export async function tradeReply(facts: TradeFacts): Promise<string> {
   const { mockId, persona, accepted, userTeamId, cpuTeamId, userSends, cpuSends, cpuReceives, cpuGives } = facts;
+  // A counter only exists for a declined offer, so an accepted one never mentions it.
+  const counterPick = accepted ? undefined : facts.counterPick;
 
   const system = [
     `You are the general manager of the ${cpuTeamId} team in a mock football draft game. ${STYLE[persona]}`,
     "Another team offered you a trade and you have already decided. Answer them in character,",
-    "in one or two short sentences, under 150 characters. Do not change the decision or offer anything else.",
+    "in one or two short sentences, under 150 characters.",
+    counterPick === undefined
+      ? "Do not change the decision or offer anything else."
+      : "Do not change the decision. Tell them you would accept if they also add the pick named under 'Your counter', and offer nothing else.",
     "Mention no picks or numbers other than the ones given. Name no real people, players or brands.",
   ].join(" ");
 
@@ -44,6 +52,7 @@ export async function tradeReply(facts: TradeFacts): Promise<string> {
     `You would receive: ${listPicks(userSends)}. Total ${cpuReceives.toFixed(1)}.`,
     `You would give up: ${listPicks(cpuSends)}. Total ${cpuGives.toFixed(1)}.`,
     `Your decision: ${accepted ? "ACCEPT" : "DECLINE"}.`,
+    ...(counterPick === undefined ? [] : [`Your counter: you would accept if they also add ${listPicks([counterPick])}.`]),
   ].join("\n");
 
   const reply = await askClaude({
@@ -52,7 +61,13 @@ export async function tradeReply(facts: TradeFacts): Promise<string> {
     system,
     prompt,
     schema: replySchema,
-    fallback: { message: accepted ? "We have a deal." : "Not enough for us. We'll pass." },
+    fallback: {
+      message: accepted
+        ? "We have a deal."
+        : counterPick === undefined
+          ? "Not enough for us. We'll pass."
+          : `We could do it if you add ${pickName(counterPick)}.`,
+    },
   });
   return reply.message;
 }

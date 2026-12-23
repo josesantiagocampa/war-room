@@ -17,6 +17,7 @@ import {
   type TradeBody,
 } from "@/lib/mock-trade";
 import { getAllProspects, getProspects } from "@/lib/prospects";
+import { counterOffer } from "@/lib/trades/counter";
 import { cpuOffers } from "@/lib/trades/offers";
 import { evaluateTrade, type TradeOffer } from "@/lib/trades/trades";
 
@@ -241,6 +242,9 @@ export type ProposeTradeResult =
       cpuGives: number;
       // The CPU GM's words about the verdict (D48).
       gmMessage: string;
+      // For a declined offer: the one extra pick of yours that would make it work, and your side of the
+      // offer with it added (D56). Null when the offer was accepted or no pick would do. Not saved.
+      counter: { extraPick: number; userSends: number[] } | null;
       // Every row of the mock, so the board can simply replace what it has.
       picks: { overall: number; round: number; teamId: string; prospectId: string | null }[];
       // The same for the picks off the board, because a trade can move those too (D54).
@@ -399,9 +403,14 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     return { ok: false, error: { status: 404, code: "NOT_FOUND", message: "no team with that id", field: "cpuTeamId" } };
   }
 
-  const result = evaluateTrade(tradePool(mock.mockPicks, mock.offBoardPicks), mock.userTeams, cpuTeam.persona, input);
+  const pool = tradePool(mock.mockPicks, mock.offBoardPicks);
+  const result = evaluateTrade(pool, mock.userTeams, cpuTeam.persona, input);
   if (!result.ok) return { ok: false, error: tradeRejectionToError(result.reason) };
   const { accepted, cpuReceives, cpuGives } = result;
+  // Only a declined offer gets a counter. It is worked out here, before anything is saved, from the same
+  // pool the verdict used. Nothing about it is stored: if you accept it, it comes back as a new offer
+  // and is judged and saved like any other (D56).
+  const counter = accepted ? null : counterOffer(pool, mock.userTeams, cpuTeam.persona, input);
 
   const saved = await saveTrade({
     mockId,
@@ -423,9 +432,18 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     accepted,
     cpuReceives,
     cpuGives,
+    counterPick: counter?.extraPick,
   });
 
-  return { ok: true, accepted, cpuReceives, cpuGives, gmMessage, ...saved };
+  return {
+    ok: true,
+    accepted,
+    cpuReceives,
+    cpuGives,
+    gmMessage,
+    counter: counter && { extraPick: counter.extraPick, userSends: counter.offer.userSends },
+    ...saved,
+  };
 }
 
 // The CPU offers for the pick you are on the clock with, worked out on each request (D49).
