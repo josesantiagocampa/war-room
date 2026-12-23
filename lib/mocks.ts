@@ -505,6 +505,8 @@ export async function getGrades(mockId: string) {
     where: { id: mockId },
     select: {
       mockPicks: { select: { overall: true, teamId: true, prospectId: true } },
+      // Who holds each future pick now and who started with it (D58). Mocks made before D55 have none.
+      offBoardPicks: { select: { overall: true, teamId: true, originalTeamId: true } },
       trades: {
         where: { accepted: true },
         select: { userTeamId: true, cpuTeamId: true, cpuReceives: true, cpuGives: true },
@@ -518,7 +520,7 @@ export async function getGrades(mockId: string) {
     prisma.team.findMany({ select: { id: true, needs: true } }),
     prisma.prospect.findMany({ select: { id: true, boardRank: true, position: true } }),
   ]);
-  return gradeDraft(mock.mockPicks, teams, prospects, mock.trades);
+  return gradeDraft(mock.mockPicks, teams, prospects, mock.trades, mock.offBoardPicks);
 }
 
 // The mock and its picks in draft order, or null if the id does not exist. `select` lists the
