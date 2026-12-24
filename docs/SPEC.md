@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages (which remember your last three offers to that team, D61) and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60). Sign-in is planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages (which remember your last three offers to that team, D61) and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60), and the whole draft gets a short written recap (D62). Sign-in is planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -31,7 +31,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 2. **Draft.** A board shows the pick order and available prospects. CPU teams pick until it is your turn.
 3. **Trade offers.** An AI GM may offer a trade, with the value math and a message in that GM's voice.
 4. **Propose trades.** Offer picks to a team. Code decides the verdict and the GM explains it.
-5. **Results.** Every team gets a grade, and your teams get a short written explanation (D60).
+5. **Results.** Every team gets a grade, your teams get a short written explanation (D60), and a recap paragraph covers the whole draft (D62).
 6. **Share.** Results live at a public URL, `/mock/<id>`. Its link preview shows your team and grade, and a Copy link button appears when the draft is finished (D57). A mock still in progress can be changed by anyone with the link until sign-in exists.
 7. **History** (signed in). See and rerun past mocks.
 
@@ -55,7 +55,7 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | Prospect | id, name, position, school, boardRank, heightIn, weightLb, active | Seeded from `data/prospects.csv`. Never deleted. |
 | Team | id (abbreviation), persona, needs | Seeded from `data/teams.csv`. |
 | DraftSlot | overall, round, teamId, asOf | Template order, seeded from `data/draft-order.csv` (257 picks, rounds 1-7). |
-| Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf, gradeNotes | The seed makes a mock reproducible. `gradeNotes` holds the written grade explanations (team id to sentence), empty until the first view of a finished mock (D60). |
+| Mock | id, createdAt, rounds, temp, userTeams, seed, orderAsOf, gradeNotes, recap | The seed makes a mock reproducible. `gradeNotes` holds the written grade explanations (team id to sentence) and `recap` the paragraph about the whole draft. Both are empty until the first view of a finished mock (D60, D62). |
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created (the rounds it drafts). `teamId` changes on a trade. |
 | FutureSlot | overall, round, originalTeamId, teamId, asOf | Template of the 2028 and 2029 picks (224 a year), seeded from `data/future-picks.csv`. `overall` is a made-up number: 1001 to 1224 for 2028, 2001 to 2224 for 2029. |
 | OffBoardPick | mockId, overall, round, teamId, originalTeamId | Picks that are not on the board: the later 2027 rounds the mock does not draft, and every 2028 and 2029 pick (copied from FutureSlot). They can be traded but never picked. |
@@ -88,13 +88,15 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
 - **GM memory (D61).** The reply is also given your last 3 earlier offers to that team in this mock, each as accepted or declined with the share of value it brought, worked out in code. The GM may mention them once. Memory changes the words only, never the verdict.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a fixed fallback (a template message, or no text at all for grade explanations). The draft never breaks because the model did.
-- **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
+- **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The last 2 calls of a mock are kept for the results page (grade explanations and recap), so replies and CPU offers stop at 18 (D62). The user sends no free text to the model, so there is no prompt-injection surface.
 
 ## Grades
 
 Code computes each team's score from value captured (60%), needs filled (30%) and trade surplus (10%), and curves the letters across teams. Traded 2028 and 2029 picks count in the trade surplus at their chart value. A Futures column shows the 2028 and 2029 picks each team gained or lost, but it is not part of the score (D58). Grades are currently calculated on view.
 
 **Explanations (D60).** The first time a finished mock is viewed, one LLM call writes one or two sentences for each of your graded teams, from the numbers above plus each pick's player, position and board rank. The text is saved on the mock, so later views and the share link make no AI call, and the model cannot change a grade. If the call fails, no explanation is shown and the next view tries again.
+
+**Recap (D62).** At the same first view, a second model call writes one paragraph of three or four sentences about the whole draft. It is saved on the mock and shown above the table. Code picks the facts: the 3 biggest steals and reaches (players taken 10 or more spots away from their board rank), the 3 accepted trades that moved the most chart points, the best and lowest graded teams, and your teams' grades. The model only puts them in words and cannot change a grade. If the call fails, nothing is shown and the next view tries again.
 
 **Planned:** storing the grades themselves, so viewing a result computes nothing.
 
