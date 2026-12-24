@@ -9,6 +9,9 @@ export const MODEL = "claude-haiku-5-5";
 export const TIMEOUT_MS = 5_000;
 export const MAX_CALLS_PER_MOCK = 20;
 export const MAX_CALLS_PER_DAY = 200; // across all mocks, over the last 24 hours
+// The last calls of a mock's 20 are kept for the results page (D62). Replies and CPU offers stop
+// this many short of the cap, so a mock with many trades still gets its grade notes and recap.
+export const CALLS_RESERVED_FOR_END = 2;
 const MAX_REPLY_TOKENS = 300;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,6 +27,9 @@ export type Ask<T> = {
   // Longest reply allowed. Leave it out for the usual short answer; a call that writes one line per
   // team asks for more, since a reply cut off at the limit is unusable JSON.
   maxTokens?: number;
+  // True for what the results page asks for once the draft is over. Those calls may use the calls
+  // kept back for them; everything else stops `CALLS_RESERVED_FOR_END` short of the per-mock cap.
+  endOfDraft?: boolean;
 };
 
 type Answer<T> = { outcome: AiOutcome; value: T; inputTokens?: number; outputTokens?: number };
@@ -34,7 +40,7 @@ export async function askClaude<T>(ask: Ask<T>): Promise<T> {
   // The SDK reads the key from this variable itself. Tests and CI run without one.
   if (!process.env.ANTHROPIC_API_KEY) return ask.fallback;
 
-  const callId = await reserveCall(ask.mockId, ask.purpose);
+  const callId = await reserveCall(ask.mockId, ask.purpose, ask.endOfDraft === true);
   if (callId === null) return ask.fallback;
 
   const started = Date.now();
@@ -45,13 +51,15 @@ export async function askClaude<T>(ask: Ask<T>): Promise<T> {
 
 // Checks both caps, then writes the row BEFORE the call, so that requests arriving while this one
 // waits for the model already count it. Null means do not call.
-async function reserveCall(mockId: string, purpose: string): Promise<string | null> {
+async function reserveCall(mockId: string, purpose: string, endOfDraft: boolean): Promise<string | null> {
   try {
     const [forMock, forDay] = await Promise.all([
       prisma.aiCall.count({ where: { mockId } }),
       prisma.aiCall.count({ where: { createdAt: { gte: new Date(Date.now() - DAY_MS) } } }),
     ]);
-    if (forMock >= MAX_CALLS_PER_MOCK || forDay >= MAX_CALLS_PER_DAY) return null;
+    // Only the per-mock cap has a reserve. The daily cap protects the bill and has none.
+    const mockLimit = endOfDraft ? MAX_CALLS_PER_MOCK : MAX_CALLS_PER_MOCK - CALLS_RESERVED_FOR_END;
+    if (forMock >= mockLimit || forDay >= MAX_CALLS_PER_DAY) return null;
 
     const row = await prisma.aiCall.create({ data: { mockId, purpose, model: MODEL }, select: { id: true } });
     return row.id;

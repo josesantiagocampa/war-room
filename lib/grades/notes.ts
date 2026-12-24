@@ -98,6 +98,8 @@ export async function explainTeams(mockId: string, facts: NoteFacts[]): Promise<
     fallback: { notes: [] },
     // Room for one sentence per team plus the JSON around it, so a reply is not cut off.
     maxTokens: 100 + 80 * facts.length,
+    // Asked for once the draft is over, so it may use the calls kept back for the end (D62).
+    endOfDraft: true,
   });
 
   // The model could name a team that was not asked about; only the asked ones are kept.

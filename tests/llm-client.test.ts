@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import { askClaude, MAX_CALLS_PER_DAY, MAX_CALLS_PER_MOCK } from "@/lib/llm/client";
+import { askClaude, CALLS_RESERVED_FOR_END, MAX_CALLS_PER_DAY, MAX_CALLS_PER_MOCK } from "@/lib/llm/client";
 
 // No test calls the real API or a database. `vi.mock` swaps a module for a fake one, and is moved
 // above the imports, so the fakes are made with `vi.hoisted` to exist that early.
@@ -29,7 +29,8 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => {
   return { default: FakeAnthropic };
 });
 
-const ask = () =>
+// `extra` adds options such as `endOfDraft`; an ordinary call passes nothing.
+const ask = (extra: { endOfDraft?: boolean } = {}) =>
   askClaude({
     mockId: "mock-1",
     purpose: "test",
@@ -37,6 +38,7 @@ const ask = () =>
     prompt: "prompt",
     schema: z.object({ message: z.string().min(1).max(20) }),
     fallback: { message: "fallback" },
+    ...extra,
   });
 
 const reply = (text: string, stopReason = "end_turn") => ({
@@ -123,6 +125,32 @@ describe("askClaude", () => {
     expect(await ask()).toEqual({ message: "fallback" });
     expect(fake.send).not.toHaveBeenCalled();
     expect(fake.insert).not.toHaveBeenCalled();
+  });
+
+  test("keeps the last calls of a mock for the end of the draft", async () => {
+    const used = MAX_CALLS_PER_MOCK - CALLS_RESERVED_FOR_END;
+
+    // An ordinary call is turned away when only the reserved calls are left.
+    fake.count.mockResolvedValueOnce(used).mockResolvedValueOnce(0);
+    expect(await ask()).toEqual({ message: "fallback" });
+    expect(fake.send).not.toHaveBeenCalled();
+
+    // The same count lets a call from the results page through.
+    fake.count.mockResolvedValueOnce(used).mockResolvedValueOnce(0);
+    expect(await ask({ endOfDraft: true })).toEqual({ message: "Done." });
+    expect(fake.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("an end-of-draft call is also turned away once the whole mock cap is used", async () => {
+    fake.count.mockResolvedValueOnce(MAX_CALLS_PER_MOCK).mockResolvedValueOnce(0);
+    expect(await ask({ endOfDraft: true })).toEqual({ message: "fallback" });
+    expect(fake.send).not.toHaveBeenCalled();
+  });
+
+  test("the reserve does not apply to the daily cap", async () => {
+    fake.count.mockResolvedValueOnce(0).mockResolvedValueOnce(MAX_CALLS_PER_DAY);
+    expect(await ask({ endOfDraft: true })).toEqual({ message: "fallback" });
+    expect(fake.send).not.toHaveBeenCalled();
   });
 
   test("does not call or log without a key", async () => {
