@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Persona } from "@/generated/prisma/enums";
 import { askClaude } from "@/lib/llm/client";
+import { gmMemory, type PastOffer } from "@/lib/llm/gm-memory";
 import { pickName } from "@/lib/trades/future-picks";
 import { pickValue, type TradeOffer } from "@/lib/trades/trades";
 
@@ -15,6 +16,9 @@ export type TradeFacts = TradeOffer & {
   // The pick the CPU team would also want to make a declined offer work (D56). Code chose it; the
   // model only says it. Ignored when the offer was accepted.
   counterPick?: number;
+  // Your earlier offers to this team in this mock, oldest first (D61). Only changes the words: the
+  // verdict above was decided before this is read.
+  history?: PastOffer[];
 };
 
 const replySchema = z.object({ message: z.string().min(1).max(200) });
@@ -36,6 +40,8 @@ export async function tradeReply(facts: TradeFacts): Promise<string> {
   const { mockId, persona, accepted, userTeamId, cpuTeamId, userSends, cpuSends, cpuReceives, cpuGives } = facts;
   // A counter only exists for a declined offer, so an accepted one never mentions it.
   const counterPick = accepted ? undefined : facts.counterPick;
+  // Null when there is nothing to remember, which leaves the system text and the prompt as they were.
+  const memory = gmMemory(facts.history ?? []);
 
   const system = [
     `You are the general manager of the ${cpuTeamId} team in a mock football draft game. ${STYLE[persona]}`,
@@ -44,6 +50,9 @@ export async function tradeReply(facts: TradeFacts): Promise<string> {
     counterPick === undefined
       ? "Do not change the decision or offer anything else."
       : "Do not change the decision. Tell them you would accept if they also add the pick named under 'Your counter', and offer nothing else.",
+    ...(memory === null
+      ? []
+      : ["You may refer to the earlier offers once, using only what is listed under 'Earlier offers'. They never change the decision."]),
     "Mention no picks or numbers other than the ones given. Name no real people, players or brands.",
   ].join(" ");
 
@@ -51,6 +60,7 @@ export async function tradeReply(facts: TradeFacts): Promise<string> {
     `Offer from ${userTeamId}.`,
     `You would receive: ${listPicks(userSends)}. Total ${cpuReceives.toFixed(1)}.`,
     `You would give up: ${listPicks(cpuSends)}. Total ${cpuGives.toFixed(1)}.`,
+    ...(memory === null ? [] : [memory]),
     `Your decision: ${accepted ? "ACCEPT" : "DECLINE"}.`,
     ...(counterPick === undefined ? [] : [`Your counter: you would accept if they also add ${listPicks([counterPick])}.`]),
   ].join("\n");

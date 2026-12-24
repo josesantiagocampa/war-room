@@ -57,6 +57,31 @@ describe("tradeReply", () => {
     expect(sent().fallback.message).toBe("Not enough for us. We'll pass.");
   });
 
+  test("earlier offers are put in the prompt, with a line allowing the model to mention them", async () => {
+    await tradeReply(facts({ history: [{ accepted: false, cpuReceives: 82, cpuGives: 100 }] }));
+    expect(sent().prompt).toContain("Earlier offers from you in this mock, oldest first: declined (you offered 82%");
+    expect(sent().system).toContain("You may refer to the earlier offers once");
+  });
+
+  test("with no earlier offers the prompt and system text do not mention any", async () => {
+    await tradeReply(facts({ history: [] }));
+    expect(sent().prompt).not.toContain("Earlier offers");
+    expect(sent().system).not.toContain("earlier offers");
+  });
+
+  test("memory does not change the decision line or the fallback", async () => {
+    const history = [{ accepted: false, cpuReceives: 82, cpuGives: 100 }];
+    await tradeReply(facts({ history }));
+    expect(sent().prompt).toContain("Your decision: DECLINE.");
+    expect(sent().fallback.message).toBe("Not enough for us. We'll pass.");
+  });
+
+  test("an accepted offer with a history still says ACCEPT", async () => {
+    await tradeReply(facts({ accepted: true, history: [{ accepted: false, cpuReceives: 60, cpuGives: 100 }] }));
+    expect(sent().prompt).toContain("Your decision: ACCEPT.");
+    expect(sent().fallback.message).toBe("We have a deal.");
+  });
+
   test("an accepted offer never mentions a counter, even if one is passed in", async () => {
     await tradeReply(facts({ accepted: true, counterPick: 70 }));
     expect(sent().prompt).not.toContain("Your counter");
