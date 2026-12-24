@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { gradeDraft } from "@/lib/grades/grade";
 import { advance, type Pick as DraftPick } from "@/lib/draft/advance";
 import { DEFAULT_PICK_SETTINGS, type PickTeam } from "@/lib/draft/pick";
+import { MEMORY_SIZE, type PastOffer } from "@/lib/llm/gm-memory";
 import { offerMessages, type OfferWithMessage } from "@/lib/llm/offer-messages";
 import { tradeReply } from "@/lib/llm/trade-reply";
 import { checkPick, rejectionToError } from "@/lib/mock-pick";
@@ -390,6 +391,26 @@ async function saveTrade({
   };
 }
 
+// What this CPU team remembers of your earlier offers in this mock: the last few `Trade` rows with it (D61).
+// Memory is extra, so a failed read gives [] and the reply is written without it; it must never stop a trade.
+async function pastOffers(mockId: string, cpuTeamId: string): Promise<PastOffer[]> {
+  try {
+    // "desc" + `take` is the cheap way to get the LAST rows, but it returns them newest first.
+    const rows = await prisma.trade.findMany({
+      where: { mockId, cpuTeamId },
+      orderBy: { createdAt: "desc" },
+      take: MEMORY_SIZE,
+      select: { accepted: true, cpuReceives: true, cpuGives: true },
+    });
+    // `gmMemory` expects oldest first, so flip them back. Forgetting this would not fail anything: the
+    // GM would just be told the wrong order.
+    return rows.reverse();
+  } catch (error) {
+    console.error("could not read the earlier offers", error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
 // Judges your trade offer and, if the CPU team accepts, moves the picks (D46).
 export async function proposeTrade(mockId: string, input: TradeBody): Promise<ProposeTradeResult> {
   const mock = await findMockForTrade(mockId);
@@ -411,6 +432,8 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
   // pool the verdict used. Nothing about it is stored: if you accept it, it comes back as a new offer
   // and is judged and saved like any other (D56).
   const counter = accepted ? null : counterOffer(pool, mock.userTeams, cpuTeam.persona, input);
+  // Read before `saveTrade`, or this offer would already be a row and the GM would "remember" it (D61).
+  const history = await pastOffers(mockId, input.cpuTeamId);
 
   const saved = await saveTrade({
     mockId,
@@ -433,6 +456,7 @@ export async function proposeTrade(mockId: string, input: TradeBody): Promise<Pr
     cpuReceives,
     cpuGives,
     counterPick: counter?.extraPick,
+    history,
   });
 
   return {
