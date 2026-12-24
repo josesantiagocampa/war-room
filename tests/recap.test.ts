@@ -1,14 +1,38 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TeamGrade } from "@/lib/grades/grade";
 import {
+  getRecap,
   LIST_SIZE,
   MIN_GAP,
   recapFacts,
   recapText,
+  writeRecap,
   type MockPickRow,
   type ProspectRow,
   type TradeRow,
 } from "@/lib/grades/recap";
+
+// Nothing here calls the real model or a database (see llm-client.test.ts for how `vi.hoisted` works).
+// The facts tests below are pure and use none of these fakes.
+const fake = vi.hoisted(() => ({
+  ask: vi.fn(),
+  findMock: vi.fn(),
+  findTrades: vi.fn(),
+  save: vi.fn(),
+}));
+vi.mock("@/lib/llm/client", () => ({ askClaude: fake.ask }));
+vi.mock("@/lib/db", () => ({
+  prisma: { mock: { findUnique: fake.findMock, updateMany: fake.save }, trade: { findMany: fake.findTrades } },
+}));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  fake.ask.mockResolvedValue({ recap: "  model words  " });
+  fake.findMock.mockResolvedValue({ recap: null });
+  fake.findTrades.mockResolvedValue([]);
+  fake.save.mockResolvedValue({ count: 1 });
+});
 
 // Player "pN" has board rank N. Picking him at pick `overall` gives a gap of overall - N.
 const prospect = (boardRank: number): ProspectRow => ({
@@ -148,5 +172,76 @@ describe("recapText", () => {
     expect(text).toContain(`none, nobody went ${MIN_GAP} or more spots early`);
     expect(text).toContain("Trades made: 0.");
     expect(text).not.toContain("Biggest:");
+  });
+});
+
+// What `writeRecap` handed to the model.
+const sent = () =>
+  fake.ask.mock.calls[0][0] as { prompt: string; purpose: string; maxTokens: number; endOfDraft: boolean };
+
+describe("writeRecap", () => {
+  test("returns what the model wrote, trimmed, and asks as an end-of-draft call", async () => {
+    const facts = recapFacts([pick(30, 5)], prospects, [], grades, ["NYJ"]);
+    expect(await writeRecap("mock-1", facts)).toBe("model words");
+    expect(sent().purpose).toBe("recap");
+    expect(sent().endOfDraft).toBe(true);
+    expect(sent().maxTokens).toBe(400);
+    expect(sent().prompt).toBe(recapText(facts));
+  });
+
+  test("gives null when the model gave nothing usable (the fallback is an empty text)", async () => {
+    fake.ask.mockResolvedValue({ recap: "" });
+    expect(await writeRecap("mock-1", recapFacts([], prospects, [], grades, []))).toBeNull();
+  });
+
+  test("gives null for a reply of only spaces", async () => {
+    fake.ask.mockResolvedValue({ recap: "   " });
+    expect(await writeRecap("mock-1", recapFacts([], prospects, [], grades, []))).toBeNull();
+  });
+});
+
+describe("getRecap", () => {
+  const mock = { id: "mock-1", userTeams: ["NYJ"], mockPicks: [pick(30, 5, "DAL")] };
+
+  test("returns the saved recap without asking the model or reading trades", async () => {
+    fake.findMock.mockResolvedValue({ recap: "saved words" });
+    expect(await getRecap(mock, grades, prospects)).toBe("saved words");
+    expect(fake.ask).not.toHaveBeenCalled();
+    expect(fake.findTrades).not.toHaveBeenCalled();
+  });
+
+  test("writes the recap the first time and saves it only while none is saved", async () => {
+    expect(await getRecap(mock, grades, prospects)).toBe("model words");
+    expect(fake.save).toHaveBeenCalledWith({ where: { id: "mock-1", recap: null }, data: { recap: "model words" } });
+  });
+
+  test("writes it from the accepted trades of this mock only", async () => {
+    fake.findTrades.mockResolvedValue([trade(241, 230.5)]);
+    await getRecap(mock, grades, prospects);
+    expect(fake.findTrades.mock.calls[0][0].where).toEqual({ mockId: "mock-1", accepted: true });
+    expect(sent().prompt).toContain("Trades made: 1.");
+  });
+
+  test("saves nothing when the model gave nothing, so a later view tries again", async () => {
+    fake.ask.mockResolvedValue({ recap: "" });
+    expect(await getRecap(mock, grades, prospects)).toBeNull();
+    expect(fake.save).not.toHaveBeenCalled();
+  });
+
+  test("still returns the recap when saving it fails", async () => {
+    fake.save.mockRejectedValue(new Error("database down"));
+    expect(await getRecap(mock, grades, prospects)).toBe("model words");
+  });
+
+  test("returns null, and does not throw, when the mock cannot be read", async () => {
+    fake.findMock.mockRejectedValue(new Error("database down"));
+    expect(await getRecap(mock, grades, prospects)).toBeNull();
+    expect(fake.ask).not.toHaveBeenCalled();
+  });
+
+  test("returns null, and does not throw, when the trades cannot be read", async () => {
+    fake.findTrades.mockRejectedValue(new Error("database down"));
+    expect(await getRecap(mock, grades, prospects)).toBeNull();
+    expect(fake.ask).not.toHaveBeenCalled();
   });
 });

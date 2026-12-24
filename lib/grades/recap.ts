@@ -1,5 +1,8 @@
+import { z } from "zod";
 import type { Position } from "@/generated/prisma/enums";
+import { prisma } from "@/lib/db";
 import type { TeamGrade } from "@/lib/grades/grade";
+import { askClaude } from "@/lib/llm/client";
 
 // The facts a draft recap is written from (D62). Everything here is worked out by code from the saved
 // picks, trades and grades; the model is only asked to put it in words, so it cannot change a grade.
@@ -131,4 +134,68 @@ export function recapText(facts: RecapFacts): string {
       facts.bigTrades.length === 0 ? "" : ` Biggest: ${facts.bigTrades.map(tradeText).join("; ")}.`
     }`,
   ].join("\n");
+}
+
+const recapSchema = z.object({ recap: z.string().min(1).max(700) });
+
+// One model call. Returns the paragraph, or null when the model gave nothing usable, so the caller
+// saves nothing and a later view tries again (D62).
+export async function writeRecap(mockId: string, facts: RecapFacts): Promise<string | null> {
+  const system = [
+    "You write a short recap of a finished mock football draft for the results page of a game.",
+    "Write one paragraph of three or four sentences, under 600 characters, about the draft as a whole.",
+    "Use only the facts given: the grades, the steals and reaches, and the trades.",
+    "Do not mention injuries, statistics, other players or teams, or any number that is not in the facts.",
+    "Do not describe how grades are calculated, and do not question a grade.",
+    "Name no real people other than the players listed, and no brands.",
+  ].join(" ");
+
+  const reply = await askClaude({
+    mockId,
+    purpose: "recap",
+    system,
+    prompt: recapText(facts),
+    schema: recapSchema,
+    fallback: { recap: "" },
+    // Room for a paragraph plus the JSON around it, so a reply is not cut off.
+    maxTokens: 400,
+    // Asked for once the draft is over, so it may use the calls kept back for the end (D62).
+    endOfDraft: true,
+  });
+
+  const text = reply.recap.trim();
+  return text === "" ? null : text;
+}
+
+// The recap of a finished mock: the saved one, or, the first time, written now and saved. Returns null
+// when there is none, because the recap is extra: a failure here must never take the results page
+// down with it (D62).
+export async function getRecap(
+  mock: { id: string; userTeams: string[]; mockPicks: MockPickRow[] },
+  grades: TeamGrade[],
+  prospects: ProspectRow[],
+): Promise<string | null> {
+  try {
+    const row = await prisma.mock.findUnique({ where: { id: mock.id }, select: { recap: true } });
+    if (row?.recap) return row.recap;
+
+    // Accepted trades only, as the grades use (`getGrades` in lib/mocks.ts).
+    const trades = await prisma.trade.findMany({
+      where: { mockId: mock.id, accepted: true },
+      select: { userTeamId: true, cpuTeamId: true, cpuReceives: true, cpuGives: true },
+    });
+    const recap = await writeRecap(mock.id, recapFacts(mock.mockPicks, prospects, trades, grades, mock.userTeams));
+    if (recap === null) return null;
+
+    // Only while nothing is saved yet: if another viewer got there first, theirs stays (D62).
+    // For a plain text column `recap: null` means "is NULL" (a Json column like `gradeNotes` needs `Prisma.DbNull`).
+    // A failed save must not lose a recap that already arrived: it shows this once and the next view writes it again.
+    await prisma.mock
+      .updateMany({ where: { id: mock.id, recap: null }, data: { recap } })
+      .catch((error: unknown) => console.error("could not save the recap", error instanceof Error ? error.message : error));
+    return recap;
+  } catch (error) {
+    console.error("could not get the recap", error instanceof Error ? error.message : error);
+    return null;
+  }
 }
