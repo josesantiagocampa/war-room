@@ -12,18 +12,23 @@ function futuresText(grade: TeamGrade): string {
 // A server component: it only shows what it is given, so none of this code is sent to the browser.
 // `notes` maps a team id to its written explanation. Only your teams have one, and none at all if the
 // model could not answer, so a team without an entry is shown exactly as before (D60).
+// `recap` is one paragraph about the whole draft, or null when the model could not write it, in which
+// case nothing extra is shown (D62).
 export default function Grades({
   grades,
   userTeams,
   notes,
+  recap,
 }: {
   grades: TeamGrade[];
   userTeams: string[];
   notes: Record<string, string>;
+  recap: string | null;
 }) {
   return (
     <section className="mb-6">
       <h2 className="mb-1 font-semibold">Draft grades</h2>
+      {recap && <p className="mb-3 rounded border bg-muted p-3 text-sm">{recap}</p>}
       <p className="mb-2 text-sm text-muted-foreground">
         Teams are graded against each other: 60% value, 30% needs filled, 10% trades. Value over 100% means better
         players than the picks used would suggest. Trade points count 2028 and 2029 picks at their chart value.
