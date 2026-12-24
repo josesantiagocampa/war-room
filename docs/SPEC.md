@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages (which remember your last three offers to that team, D61) and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60), and the whole draft gets a short written recap (D62). Sign-in is planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages (which remember your last three offers to that team, D61) and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60), the whole draft gets a short written recap (D62), and each finished round gets a short note (D63). Sign-in is planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -28,7 +28,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 ## Core user flows
 
 1. **Set up.** Pick your team or teams, the number of rounds (1 to 3) and how random the CPU is. No sign-in required.
-2. **Draft.** A board shows the pick order and available prospects. CPU teams pick until it is your turn.
+2. **Draft.** A board shows the pick order and available prospects. CPU teams pick until it is your turn. When a round finishes, a short note about it appears under the picks (D63).
 3. **Trade offers.** An AI GM may offer a trade, with the value math and a message in that GM's voice.
 4. **Propose trades.** Offer picks to a team. Code decides the verdict and the GM explains it.
 5. **Results.** Every team gets a grade, your teams get a short written explanation (D60), and a recap paragraph covers the whole draft (D62).
@@ -59,6 +59,7 @@ The server owns draft state, and every pick is a row. That makes mocks resumable
 | MockPick | mockId, overall, round, teamId, prospectId | Copied from DraftSlot when the mock is created (the rounds it drafts). `teamId` changes on a trade. |
 | FutureSlot | overall, round, originalTeamId, teamId, asOf | Template of the 2028 and 2029 picks (224 a year), seeded from `data/future-picks.csv`. `overall` is a made-up number: 1001 to 1224 for 2028, 2001 to 2224 for 2029. |
 | OffBoardPick | mockId, overall, round, teamId, originalTeamId | Picks that are not on the board: the later 2027 rounds the mock does not draft, and every 2028 and 2029 pick (copied from FutureSlot). They can be traded but never picked. |
+| RoundNote | mockId, round, text | The model's note about one finished round, one row per round, keyed by `(mockId, round)` so the first write wins (D63). |
 | Trade | mockId, atOverall, teams, picks sent, values, accepted | Every legal offer you make, and each CPU offer you accept. |
 | AiCall | mockId, purpose, model, outcome, durationMs, tokens | One per model call. Counted for the caps. No prompt or reply text. |
 | Grade (planned) | | Stored grades. |
@@ -87,8 +88,9 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 - **Counters.** When the CPU declines a legal offer, code finds the cheapest extra pick of yours that makes it work, without the CPU gaining more than 150% of what it gives, and the GM says which pick it wants. Accepting it sends the new offer through the same check as any offer. There is one counter per offer, and none if your side already has 5 picks or no pick fits.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
 - **GM memory (D61).** The reply is also given your last 3 earlier offers to that team in this mock, each as accepted or declined with the share of value it brought, worked out in code. The GM may mention them once. Memory changes the words only, never the verdict.
+- **Round commentary (D63).** When every pick of a round is made, the board asks for a note about that round: two or three sentences from facts code computed (that round's steals and reaches, the positions that ran, the trades made during it, and your picks). It is written once, saved, and shown under the picks, including on a reload and the share link. The last round has no note, because the recap covers it. The request is separate from the pick, so a pick never waits on the model.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a fixed fallback (a template message, or no text at all for grade explanations). The draft never breaks because the model did.
-- **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The last 2 calls of a mock are kept for the results page (grade explanations and recap), so replies and CPU offers stop at 18 (D62). The user sends no free text to the model, so there is no prompt-injection surface.
+- **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The last 4 calls of a mock are kept for what is written about the draft itself (up to 2 round notes, the grade explanations and the recap), so replies and CPU offers stop at 16 (D62, D63). The user sends no free text to the model, so there is no prompt-injection surface.
 
 ## Grades
 
@@ -110,6 +112,7 @@ Code computes each team's score from value captured (60%), needs filled (30%) an
 | POST | /api/mocks/:id/trades | Propose a trade |
 | POST | /api/mocks/:id/offers | List CPU trade-up offers for the pick on the clock |
 | POST | /api/mocks/:id/offers/accept | Accept one CPU offer |
+| POST | /api/mocks/:id/rounds | Write the notes of rounds that have just finished, and return all saved notes |
 | POST | /api/mocks/:id/complete | Store grades and explanations (planned) |
 
 A stale request, such as a double click, gets 409 Conflict. The guard is a conditional write inside the database.
