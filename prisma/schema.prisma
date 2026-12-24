@@ -90,12 +90,27 @@ model Mock {
   offBoardPicks OffBoardPick[]
   trades        Trade[]
   aiCalls       AiCall[]
+  roundNotes    RoundNote[]
   // One short explanation per user team, { "NYJ": "..." }, written by the model the first time a
   // finished mock is viewed (D60). Null until then, and stays null if the model could not answer.
   gradeNotes    Json?
   // One short paragraph about the whole draft, written by the model the first time a finished mock
   // is viewed (D62). Null until then, and stays null if the model could not answer.
   recap         String?
+}
+
+// A short written note about a finished round of one mock, written by the model once the round is
+// complete (D63). One row per round, so the key `(mockId, round)` means that when two requests write the
+// same round at once, the second insert is skipped and the first text stays. A round the model could
+// not write has no row, and is asked for again on the next load.
+model RoundNote {
+  mockId    String
+  mock      Mock     @relation(fields: [mockId], references: [id])
+  round     Int
+  text      String
+  createdAt DateTime @default(now())
+
+  @@id([mockId, round])
 }
 
 model MockPick {

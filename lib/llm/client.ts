@@ -9,9 +9,10 @@ export const MODEL = "claude-haiku-5-5";
 export const TIMEOUT_MS = 5_000;
 export const MAX_CALLS_PER_MOCK = 20;
 export const MAX_CALLS_PER_DAY = 200; // across all mocks, over the last 24 hours
-// The last calls of a mock's 20 are kept for the results page (D62). Replies and CPU offers stop
-// this many short of the cap, so a mock with many trades still gets its grade notes and recap.
-export const CALLS_RESERVED_FOR_END = 2;
+// The last calls of a mock's 20 are kept for what is written about the draft itself (D62, D63): up to
+// 2 round commentaries, the grade notes and the recap. Replies and CPU offers stop this many short of
+// the cap, so a mock with many trades still gets all of them.
+export const CALLS_RESERVED_FOR_END = 4;
 const MAX_REPLY_TOKENS = 300;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -27,8 +28,8 @@ export type Ask<T> = {
   // Longest reply allowed. Leave it out for the usual short answer; a call that writes one line per
   // team asks for more, since a reply cut off at the limit is unusable JSON.
   maxTokens?: number;
-  // True for what the results page asks for once the draft is over. Those calls may use the calls
-  // kept back for them; everything else stops `CALLS_RESERVED_FOR_END` short of the per-mock cap.
+  // True for what is written about the draft itself: round commentary, grade notes and the recap. Those
+  // calls may use the calls kept back for them; everything else stops `CALLS_RESERVED_FOR_END` short of the per-mock cap.
   endOfDraft?: boolean;
 };
 

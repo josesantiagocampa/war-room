@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getGradeNotes } from "@/lib/grades/notes";
 import { getRecap } from "@/lib/grades/recap";
+import { savedRoundNotes } from "@/lib/grades/round-notes";
 import { getGrades, getMock } from "@/lib/mocks";
 import { getAllProspects } from "@/lib/prospects";
 import CopyLinkButton from "./copy-link-button";
@@ -40,7 +41,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 // `params` is a Promise, so it has to be awaited.
 export default async function MockPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [mock, prospects, grades] = await Promise.all([loadMock(id), getAllProspects(), loadGrades(id)]);
+  const [mock, prospects, grades, roundNotes] = await Promise.all([
+    loadMock(id),
+    getAllProspects(),
+    loadGrades(id),
+    // Only what is saved: a round that has just finished is written later, by the board, so no pick or page waits on it (D63).
+    savedRoundNotes(id),
+  ]);
 
   // `notFound()` throws, which stops rendering and shows the 404 page. Afterwards TypeScript
   // knows `mock` is not null.
@@ -69,6 +76,8 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
         userTeams={mock.userTeams}
         initialPicks={mock.mockPicks}
         initialOffBoard={mock.offBoardPicks}
+        rounds={mock.rounds}
+        initialRoundNotes={roundNotes}
         // Everything in props is sent to the browser, so only the fields the board shows go across
         // (no height or weight). `getAllProspects` already sorts best-ranked first.
         prospects={prospects.map((p) => ({

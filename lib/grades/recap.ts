@@ -106,12 +106,13 @@ export function recapFacts(
   };
 }
 
-const pickText = ({ overall, teamId, name, position, boardRank, gap }: RecapPick, how: "later" | "earlier") =>
+// Exported so the round commentary (lib/grades/round-notes.ts) words picks and trades the same way.
+export const pickText = ({ overall, teamId, name, position, boardRank, gap }: RecapPick, how: "later" | "earlier") =>
   `pick ${overall}, ${teamId} took ${name} (${position}, ranked ${boardRank} on the board), ${gap} spots ${how} than ranked`;
 
 const gradeText = ({ teamId, letter, score }: RecapGrade) => `${teamId} ${letter} (score ${score})`;
 
-const tradeText = ({ userTeamId, cpuTeamId, userSent, cpuSent }: RecapTrade) =>
+export const tradeText = ({ userTeamId, cpuTeamId, userSent, cpuSent }: RecapTrade) =>
   `${userTeamId} and ${cpuTeamId} (${userTeamId} sent ${userSent.toFixed(1)} chart points, ${cpuTeamId} sent ${cpuSent.toFixed(1)})`;
 
 // The exact text the model reads. Every number it may repeat is in here, and a list that is empty

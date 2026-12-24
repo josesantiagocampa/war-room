@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ApiError } from "@/lib/api/errors";
 import CpuOffers from "./cpu-offers";
+import RoundCommentary, { type RoundNoteView } from "./round-commentary";
 import TradeDialog from "./trade-dialog";
 
 // One row per slot, as GET /api/mocks/:id returns it. `prospectId` is null until the pick is made.
@@ -44,12 +45,16 @@ export default function DraftBoard({
   initialPicks,
   initialOffBoard,
   prospects,
+  rounds,
+  initialRoundNotes,
 }: {
   mockId: string;
   userTeams: string[];
   initialPicks: BoardPick[];
   initialOffBoard: OffBoardPick[];
   prospects: BoardProspect[];
+  rounds: number; // how many rounds this mock drafts, 1 to 3
+  initialRoundNotes: RoundNoteView[]; // the notes already saved for this mock (D63)
 }) {
   // The only draft state (D41). `initialPicks` is read once, on the first render; after that this board
   // owns `picks` and updates it from the server's answers.
@@ -137,6 +142,7 @@ export default function DraftBoard({
             );
           })}
         </ol>
+        <RoundCommentary mockId={mockId} picks={picks} rounds={rounds} initial={initialRoundNotes} />
       </section>
 
       <section>
