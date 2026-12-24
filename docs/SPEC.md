@@ -6,7 +6,7 @@ War Room is a web app where you run a 3-round NFL mock draft against AI general 
 
 **Pitch:** An NFL mock draft simulator where AI GMs negotiate trades within a deterministic value model and grade every draft.
 
-**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60). Sign-in is planned.
+**Status:** The draft against seeded CPU teams is working, including trades you propose, CPU trade-up offers, the CPU GM's messages (which remember your last three offers to that team, D61) and grades for every team. Results can be shared by link, with a preview title and a Copy link button. Your teams get a written explanation of their grade (D60). Sign-in is planned.
 
 **Non-goals:** real-time multiplayer, all 7 rounds, player stat pages, a mobile app, a perfect prospect database, official NFL logos or branding.
 
@@ -86,6 +86,7 @@ Code decides what is allowed and which offers are made; the LLM speaks in charac
 - **CPU offers.** When waiting would cost a team a player at a position it needs, with nothing comparable left at its next pick, code builds an offer of 2 to 5 picks to move up. It uses the team's picks in the rounds you draft first, then adds later 2027 rounds, and adds 2028 and 2029 picks only when those are not enough. A package always contains at least one pick from the rounds you draft. At most 3 teams call per pick, and the LLM only writes their messages.
 - **Counters.** When the CPU declines a legal offer, code finds the cheapest extra pick of yours that makes it work, without the CPU gaining more than 150% of what it gives, and the GM says which pick it wants. Accepting it sends the new offer through the same check as any offer. There is one counter per offer, and none if your side already has 5 picks or no pick fits.
 - **Replies.** The CPU GM answers each offer you make in a sentence or two, written after the code's verdict.
+- **GM memory (D61).** The reply is also given your last 3 earlier offers to that team in this mock, each as accepted or declined with the share of value it brought, worked out in code. The GM may mention them once. Memory changes the words only, never the verdict.
 - **Failure handling.** Every LLM call has a 5 second timeout and Zod validation, with a fixed fallback (a template message, or no text at all for grade explanations). The draft never breaks because the model did.
 - **Cost and abuse limits.** At most 20 AI calls per mock and 200 per 24 hours. The user sends no free text to the model, so there is no prompt-injection surface.
 

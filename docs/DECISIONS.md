@@ -13,6 +13,14 @@ One entry per design decision, newest first. Numbers are stable because code com
 
 ---
 
+### D61. A CPU GM remembers your last three offers when it replies
+*2026-12-23*
+- **Decision:** When a CPU team answers an offer, the prompt includes the last 3 earlier `Trade` rows of the same mock with that team, oldest first, each as accepted or declined and the share of value it brought (CPU receives divided by CPU gives, rounded). Code builds this text (`gmMemory` in `lib/llm/gm-memory.ts`) and the rows are read in `proposeTrade` before the current offer is saved. Memory changes the words only: the verdict, the counter and the fallback lines are the same as without it. It covers replies to your offers, not the CPU's own offer messages.
+- **Alternatives:** Memory across mocks (needs sign-in, D59). All offers in the mock from any team (a GM would speak of offers made to others). A stored summary on `Mock` (a second copy that can disagree with the rows). Giving the model the raw rows (more tokens, and it could do its own arithmetic). Letting memory move the acceptance threshold, for example after several lowballs (a rule change, and the model must not change values or verdicts).
+- **Why:** The rows already exist for every legal offer, so there is no migration. The percentage is worked out in code, so the model repeats a number instead of computing one. No extra model call, so the 20-per-mock cap (D48) is not affected, only a few more input tokens per reply.
+- **Known limits:** The history is read before the save, so two offers sent at the same moment do not see each other. CPU offers you accepted count as history too. The order matters: the query returns newest first and is reversed, and nothing but a test of the query would catch a missing reverse. The query is not covered by an automated test (it needs a test database). The model is asked to mention earlier offers only once, and the text is checked for length, not for whether it matches the history.
+- **Revisit if:** Sign-in exists (memory across mocks), CPU offer messages should remember too, or a test database is added.
+
 ### D60. Grade explanations are written once per mock, for the user's teams, and saved
 *2026-12-23*
 - **Decision:** The first time a finished mock is viewed, one model call writes a sentence or two for each of the user's graded teams, and the text is saved in `Mock.gradeNotes`. Later views and the share link read the saved text. The model is given only numbers the code computed (grade, rank, value, needs, trade points, futures, and each pick with the player's name, position and board rank) and cannot change a grade. If the model gives nothing usable, nothing is saved and nothing is shown, and the next view tries again.
